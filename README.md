@@ -60,6 +60,13 @@
 
 1. **装插件**：将插件目录放入 `AstrBot/data/plugins/`，在面板中启用（亦可直接上传 zip 安装）。
 
+   两个安装包取自 [Releases](https://github.com/1023286457/astrbot_plugin_qq_channel/releases)：
+
+   | 包 | 适用 |
+   | --- | --- |
+   | `astrbot_plugin_qq_channel-github-1.0.0.zip` | 插件文件在压缩包根目录，适合面板「上传 zip 安装」或直接从 GitHub 安装 |
+   | `astrbot_plugin_qq_channel_v1.0.0_beta.zip` | 外层多一层插件目录，适合手动解压放进 `data/plugins/` |
+
 2. **CLI 自动安装**：插件启动时若未检测到 `tencent-channel-cli`，将在后台自动安装
 
    - 本机存在 `npm`：执行 `npm install -g tencent-channel-cli`。
