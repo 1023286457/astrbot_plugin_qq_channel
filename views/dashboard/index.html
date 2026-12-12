@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<!--
+  腾讯频道管家 · WebUI 视图
+  版权所有 © 2026 简单么么熊，保留一切权利。
+  禁止商业使用、售卖、打包收费；禁止分发修改版、改编版或编译后的衍生版本；
+  未经作者许可不得将改动后的版本对外发布（个人自用修改不受限制）。
+  商用 / 二次开发 / 集成分发请联系 QQ：1023286457。
+-->
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>腾讯频道管家</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:#131c2c;
+    --card-2:#0f1725;
+    --field:#0d1523;
+    --text:#e8eefb;
+    --muted:#8b9ab3;
+    --line:#1e2a3d;
+    --line-2:#26344a;
+    --accent:#5b8cff;
+    --accent-2:#2f6bff;
+    --ok:#22c55e;
+    --warn:#f59e0b;
+    --danger:#f87171;
+    --radius:16px;
+    --shadow:0 10px 30px rgba(0,0,0,.28);
+    /* 玻璃质感 */
+    --glass:rgba(16,25,40,.42);
+    --glass-2:rgba(12,19,32,.32);
+    --glass-3:rgba(255,255,255,.055);
+    --btn-bg:rgba(255,255,255,.055);
+    --glass-line:rgba(255,255,255,.13);
+    --glass-line-2:rgba(255,255,255,.08);
+    --glass-hi:rgba(255,255,255,.10);
+    --glass-sheen:linear-gradient(150deg,rgba(255,255,255,.11),rgba(255,255,255,.03) 38%,rgba(255,255,255,0) 62%);
+    --glass-shadow:0 20px 48px rgba(0,0,0,.45);
+    --blur:22px;
+  }
+  html[data-theme="light"]{
+    --bg:#eef2fa;
+    --card:#ffffff;
+    --card-2:#f7f9fd;
+    --field:#f4f6fb;
+    --text:#101828;
+    --muted:#6b7a90;
+    --line:#e3e9f2;
+    --line-2:#d8e1ef;
+    --accent:#2b58c4;
+    --accent-2:#2b58c4;
+    --ok:#16a34a;
+    --warn:#d97706;
+    --danger:#dc2626;
+    --shadow:0 8px 24px rgba(16,24,40,.07);
+    --glass:rgba(255,255,255,.66);
+    --glass-2:rgba(255,255,255,.55);
+    --glass-3:rgba(255,255,255,.45);
+    --btn-bg:rgba(255,255,255,.72);
+    --glass-line:rgba(16,24,40,.09);
+    --glass-line-2:rgba(16,24,40,.07);
+    --glass-hi:rgba(255,255,255,.65);
+    --glass-sheen:linear-gradient(150deg,rgba(255,255,255,.75),rgba(255,255,255,.22) 40%,rgba(255,255,255,0) 64%);
+    --glass-shadow:0 16px 38px rgba(16,24,40,.12);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;padding:16px 18px 22px;
+    background:var(--bg);
+    color:var(--text);
+    font:14px/1.6 "MiSans","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei UI",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  /* 背景光斑：给玻璃卡片提供可模糊的底色 */
+  .bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+  .bg i{position:absolute;display:block;border-radius:50%;filter:blur(70px);opacity:.55}
+  .bg i:nth-child(1){width:560px;height:560px;left:-150px;top:-170px;background:#2f6bff}
+  .bg i:nth-child(2){width:480px;height:480px;right:-140px;top:90px;background:#7c4dff;opacity:.46}
+  .bg i:nth-child(3){width:560px;height:560px;left:32%;bottom:-260px;background:#0fb8a8;opacity:.34}
+  html[data-theme="light"] .bg i{opacity:.32}
+  html[data-theme="light"] .bg i:nth-child(2){opacity:.26}
+  html[data-theme="light"] .bg i:nth-child(3){opacity:.22}
+  .app{position:relative;z-index:1;max-width:1080px;margin:0 auto;display:grid;gap:12px}
+  /* 玻璃卡片：半透明 + 背景模糊 + 顶部高光 */
+  .card{
+    background:var(--glass-sheen),var(--glass);
+    -webkit-backdrop-filter:blur(var(--blur)) saturate(185%);
+    backdrop-filter:blur(var(--blur)) saturate(185%);
+    border:1px solid var(--glass-line);border-radius:var(--radius);
+    box-shadow:var(--glass-shadow),inset 0 1px 0 var(--glass-hi);
+  }
+  @supports not ((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+    .card{background:var(--card)}
+  }
+  svg{display:block}
+
+  /* ---------- 顶部插件头 ---------- */
+  .phead{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;flex-wrap:wrap}
+  .pl{display:flex;align-items:center;gap:12px;min-width:0}
+  .plogo{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.92);border:1px solid var(--glass-line);object-fit:contain;flex:none;box-shadow:0 6px 16px rgba(0,0,0,.18)}
+  .pname{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;letter-spacing:.2px}
+  .ver{font-size:11px;font-weight:500;color:#9dbaff;background:rgba(91,140,255,.16);border:1px solid rgba(120,160,255,.32);border-radius:6px;padding:1px 7px}
+  .psub{font-size:12px;color:var(--muted);margin-top:2px}
+  .pr{display:flex;align-items:center;gap:8px}
+  .icon-btn{
+    width:34px;height:34px;border-radius:50%;border:1px solid var(--glass-line);
+    background:var(--glass-3);color:var(--muted);display:grid;place-items:center;cursor:pointer;transition:.15s;font-family:inherit;
+  }
+  .icon-btn:hover{color:var(--text);border-color:var(--accent);background:rgba(91,140,255,.12)}
+  .icon-btn:disabled{opacity:.6;cursor:default}
+  .icon-btn:disabled svg{animation:spin .9s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;font-size:12.5px;
+    border:1px solid var(--glass-line);background:var(--glass-3);color:var(--muted);white-space:nowrap}
+  .pill .dot{width:7px;height:7px;border-radius:50%;background:var(--muted)}
+  .pill.ok{color:var(--ok);border-color:rgba(34,197,94,.32);background:rgba(34,197,94,.10)}
+  .pill.ok .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(34,197,94,.15)}
+  .pill.off{color:var(--danger);border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.10)}
+  .pill.off .dot{background:var(--danger)}
+
+  /* ---------- 标签栏 ---------- */
+  .tabs{display:flex;gap:4px;padding:5px 8px;border:1px solid var(--glass-line);border-radius:14px;overflow-x:auto;scrollbar-width:none;
+    background:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 60%),var(--glass-2);
+    -webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);
+    box-shadow:var(--glass-shadow),inset 0 1px 0 var(--glass-hi)}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{
+    display:inline-flex;align-items:center;gap:7px;padding:10px 14px;font-size:13.5px;color:var(--muted);
+    background:none;border:0;border-bottom:2px solid transparent;border-radius:9px 9px 0 0;cursor:pointer;white-space:nowrap;font-family:inherit;transition:.15s;
+  }
+  .tab:hover{color:var(--text);background:rgba(255,255,255,.05)}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600;background:rgba(91,140,255,.12)}
+  html[data-theme="light"] .tab:hover{background:rgba(16,24,40,.04)}
+  html[data-theme="light"] .tab.active{color:var(--accent-2);background:rgba(43,88,196,.10)}
+
+  /* ---------- 面板 ---------- */
+  .pane{display:none;gap:12px}
+  .pane.active{display:grid}
+  .pane > .card{padding:16px 18px}
+  .card-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  .card-head h2{margin:0;font-size:15px;font-weight:600}
+  .card-head .desc{font-size:12.5px;color:var(--muted)}
+
+  /* ---------- 首页大横幅 ---------- */
+  .hero{
+    position:relative;overflow:hidden;border-radius:18px;padding:22px 24px;color:#fff;
+    background:linear-gradient(120deg,rgba(47,107,255,.86) 0%,rgba(70,132,255,.80) 45%,rgba(96,164,255,.72) 100%);
+    -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+    border:1px solid rgba(255,255,255,.22);
+    box-shadow:0 18px 44px rgba(47,107,255,.30),inset 0 1px 0 rgba(255,255,255,.28);
+  }
+  .hero:before,.hero:after{content:"";position:absolute;border:1px solid rgba(255,255,255,.16);border-radius:50%}
+  .hero:before{width:360px;height:360px;right:-70px;top:-120px}
+  .hero:after{width:520px;height:520px;right:-140px;top:-190px;border-color:rgba(255,255,255,.10)}
+  .hero > *{position:relative}
+  .hero .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;
+    background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.22);color:#fff}
+  .hero h1{margin:12px 0 6px;font-size:26px;line-height:1.25;font-weight:700;letter-spacing:.4px}
+  .hero p{margin:0 0 16px;font-size:13px;line-height:1.7;color:rgba(255,255,255,.88);max-width:620px}
+  .hero .acts{display:flex;gap:10px;flex-wrap:wrap}
+  .hero .hbtn{
+    display:inline-flex;align-items:center;gap:7px;padding:9px 16px;border-radius:10px;border:1px solid rgba(255,255,255,.6);
+    background:#fff;color:#2153d6;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;transition:.15s;
+  }
+  .hero .hbtn.ghost{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.4)}
+  .hero .hbtn:hover{transform:translateY(-1px);box-shadow:0 8px 18px rgba(16,40,90,.22)}
+
+  /* ---------- 指标卡 ---------- */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  @media (max-width:900px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{
+    background:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 55%),var(--glass);
+    -webkit-backdrop-filter:blur(var(--blur)) saturate(165%);backdrop-filter:blur(var(--blur)) saturate(165%);
+    border:1px solid var(--glass-line);border-radius:14px;padding:15px 16px;
+    box-shadow:var(--glass-shadow),inset 0 1px 0 var(--glass-hi);
+  }
+  .stat .top{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12.5px}
+  .stat .ico{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none}
+  .ico.blue{background:rgba(91,140,255,.14);color:#6f9dff}
+  .ico.amber{background:rgba(245,158,11,.14);color:#f0b23e}
+  .ico.green{background:rgba(34,197,94,.14);color:#3ddc84}
+  .ico.purple{background:rgba(167,139,250,.14);color:#b79cff}
+  .stat .num{font-size:27px;font-weight:700;line-height:1.25;margin-top:10px;letter-spacing:.4px}
+  .stat .sub{font-size:11.5px;color:var(--muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* ---------- 表单 ---------- */
+  .field{margin-bottom:12px}
+  .field:last-child{margin-bottom:0}
+  .label{font-size:12.5px;color:var(--muted);margin-bottom:6px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  @media (max-width:720px){.grid2{grid-template-columns:1fr}}
+  input,textarea,select{
+    width:100%;background:var(--glass-3);border:1px solid var(--glass-line);color:var(--text);
+    border-radius:10px;padding:9px 12px;font-size:13px;outline:none;font-family:inherit;transition:.15s;
+  }
+  html[data-theme="light"] input,html[data-theme="light"] textarea,html[data-theme="light"] select{background:rgba(255,255,255,.72)}
+  select option{background:var(--card);color:var(--text)}
+  textarea{min-height:96px;resize:vertical;line-height:1.7}
+  input::placeholder,textarea::placeholder{color:var(--muted)}
+  input:focus,textarea:focus,select:focus{border-color:rgba(120,160,255,.6);box-shadow:0 0 0 3px rgba(91,140,255,.18)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 0}
+  button{font-family:inherit;cursor:pointer;transition:.15s}
+  .btn{border-radius:10px;padding:8px 15px;font-size:13px;background:var(--btn-bg);border:1px solid var(--glass-line);color:var(--muted)}
+  .btn:hover{color:var(--text);border-color:rgba(120,160,255,.55);background:rgba(91,140,255,.12)}
+  .btn.primary{background:var(--accent-2);border-color:var(--accent-2);color:#fff;font-weight:500}
+  html[data-theme="dark"] .btn.primary{background:linear-gradient(180deg,#3f7dff,#2f6bff);border-color:#3f7dff}
+  html[data-theme="light"] .btn.primary{background:linear-gradient(180deg,#3a6ee0,#2b58c4);border-color:#2b58c4;color:#fff}
+  .btn.primary:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.55;cursor:default}
+  .btn.mini{padding:5px 10px;font-size:12px;border-radius:8px}
+  .btn.danger{color:var(--danger);border-color:rgba(248,113,113,.32);background:rgba(248,113,113,.08)}
+  .btn.is-busy{opacity:.72;cursor:progress}
+  .btn.is-busy:after{content:"";display:inline-block;width:9px;height:9px;margin-left:6px;vertical-align:1px;
+    border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+
+  /* ---------- 配置页：开关与概率 ---------- */
+  .auto-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;
+    border:1px solid var(--glass-line-2);border-radius:12px;background:var(--glass-2)}
+  html[data-theme="light"] .auto-row{background:rgba(255,255,255,.6)}
+  .auto-row .main{min-width:0}
+  .auto-row .title{font-size:13px;font-weight:500}
+  .auto-row .meta{font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5}
+  .switch{position:relative;display:inline-flex;flex:0 0 auto;width:44px;height:24px}
+  .switch input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;z-index:2;cursor:pointer}
+  .switch i{position:absolute;inset:0;border-radius:999px;background:var(--glass-3);
+    border:1px solid var(--glass-line);transition:.18s;pointer-events:none}
+  .switch i:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;
+    background:var(--muted);transition:.18s}
+  .switch input:checked + i{background:linear-gradient(180deg,#3f7dff,#2f6bff);border-color:#3f7dff}
+  .switch input:checked + i:after{transform:translateX(20px);background:#fff}
+  .switch input:focus-visible + i{box-shadow:0 0 0 3px rgba(91,140,255,.22)}
+  .chance{margin:10px 2px 16px}
+  .chance-head{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--muted);margin-bottom:8px}
+  .chance-head b{color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums}
+  input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:6px;padding:0;border:0;border-radius:999px;
+    background:linear-gradient(90deg,rgba(47,107,255,.85),rgba(91,140,255,.55) 55%,var(--glass-3));outline:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none}
+  input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;
+    border:2px solid var(--accent-2);box-shadow:0 2px 7px rgba(16,40,90,.24);cursor:pointer}
+  input[type="range"]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;
+    border:2px solid var(--accent-2);cursor:pointer}
+
+  /* ---------- 列表 ---------- */
+  .list{display:grid;gap:8px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;
+    border:1px solid var(--glass-line-2);border-radius:12px;background:var(--glass-2);flex-wrap:wrap;
+    transition:border-color .15s,background .15s}
+  .row:hover{border-color:rgba(120,160,255,.30)}
+  html[data-theme="light"] .row{background:rgba(255,255,255,.6)}
+  .row .main{min-width:0;flex:1}
+  .row .title{font-size:13px;font-weight:500;word-break:break-all}
+  .row .meta{font-size:12px;color:var(--muted);margin-top:2px;word-break:break-all}
+  .row .snippet{font-size:12px;color:var(--muted);margin-top:4px;opacity:.92;word-break:break-all}
+  .row .ops{display:flex;gap:6px;flex-wrap:wrap}
+  .btn.mini.ghost{opacity:.78}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:13px}
+  .kv .k{color:var(--muted);white-space:nowrap}
+  .kv .v{min-width:0;word-break:break-word}
+  .kv-inline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+  .kv-inline .btn.mini{flex:0 0 auto}
+  .empty{font-size:12.5px;color:var(--muted);padding:8px 2px}
+  .out{margin-top:12px;padding:10px 12px;border-radius:12px;border:1px dashed var(--glass-line);
+    background:rgba(91,140,255,.08);font-size:12.5px;white-space:pre-wrap;word-break:break-word;display:none}
+  .out.show{display:block}
+  .out.err{border-color:rgba(248,113,113,.42);background:rgba(248,113,113,.09);color:#ffd7d7}
+  html[data-theme="light"] .out.err{color:#8a1c1c}
+
+  /* 二维码 */
+  .qrbox{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .qrbox img{width:220px;height:220px;border-radius:12px;background:#fff;padding:8px;border:1px solid var(--line-2);image-rendering:pixelated}
+  .qrbox .meta{font-size:12.5px;color:var(--muted);word-break:break-all;flex:1;min-width:220px;line-height:1.8}
+  .qrbox .meta a{color:var(--accent)}
+
+  /* 右下角提示（写法对齐同目录的群管插件） */
+  #toasts{position:fixed;right:22px;bottom:22px;display:flex;flex-direction:column;gap:10px;z-index:99;pointer-events:none}
+  .toast{position:relative;display:flex;align-items:flex-start;gap:9px;max-width:340px;padding:12px 15px 15px;
+    border-radius:12px;border:1px solid var(--glass-line);border-left:3px solid var(--ok);
+    background:linear-gradient(180deg,var(--glass-hi),rgba(255,255,255,0) 60%),var(--glass);
+    -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+    color:var(--text);font-size:12.5px;line-height:1.55;box-shadow:var(--glass-shadow);overflow:hidden;
+    opacity:0;transform:translateY(10px) scale(.985);transition:opacity .2s ease,transform .2s ease}
+  .toast.show{opacity:1;transform:translateY(0) scale(1)}
+  .toast .t-icon{flex:0 0 auto;margin-top:1px;color:var(--ok);display:flex}
+  .toast .t-copy{min-width:0;white-space:pre-line;overflow-wrap:anywhere}
+  .toast .t-bar{position:absolute;left:0;bottom:0;height:2px;width:100%;background:var(--ok);
+    transform-origin:left;animation:tbar linear forwards}
+  @keyframes tbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+  .toast.err{border-left-color:var(--danger)}
+  .toast.err .t-icon{color:var(--danger)}
+  .toast.err .t-bar{background:var(--danger)}
+  .toast.warn{border-left-color:var(--warn)}
+  .toast.warn .t-icon{color:var(--warn)}
+  .toast.warn .t-bar{background:var(--warn)}
+
+  /* 页脚（对齐同目录插件页的写法） */
+  .footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:22px 4px 8px;color:var(--muted);font-size:10.5px;line-height:1.7}
+  .footer .dot-sep{opacity:.45}
+  .footer a{color:var(--accent);text-decoration:none}
+  .footer a:hover{text-decoration:underline}
+
+  /* ---------- 加载骨架 ---------- */
+  .sk{position:relative;overflow:hidden;color:transparent!important;border-radius:6px;background:var(--glass-3);user-select:none}
+  .sk:after{content:"";position:absolute;inset:0;transform:translateX(-100%);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent);animation:shimmer 1.1s infinite}
+  html[data-theme="light"] .sk:after{background:linear-gradient(90deg,transparent,rgba(16,24,40,.08),transparent)}
+  @keyframes shimmer{to{transform:translateX(100%)}}
+  .sk-row{height:52px;border-radius:12px;border:1px solid var(--glass-line-2);background:var(--glass-2)}
+  .sk-row .sk{height:11px;margin:9px 13px 0;width:46%}
+  .sk-row .sk + .sk{width:72%;margin-top:8px;opacity:.7}
+
+  /* ---------- 交互与可访问性 ---------- */
+  button:focus-visible,.tab:focus-visible,select:focus-visible,input:focus-visible,
+  textarea:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .switch input:focus-visible + i{outline:2px solid var(--accent);outline-offset:2px}
+  /* 滚动条（面板内部超长时也好看） */
+  *{scrollbar-width:thin;scrollbar-color:rgba(140,160,200,.34) transparent}
+  *::-webkit-scrollbar{width:10px;height:10px}
+  *::-webkit-scrollbar-track{background:transparent}
+  *::-webkit-scrollbar-thumb{background:rgba(140,160,200,.28);border-radius:999px;border:3px solid transparent;background-clip:content-box}
+  *::-webkit-scrollbar-thumb:hover{background:rgba(140,160,200,.46);background-clip:content-box}
+
+  /* ---------- 窄屏 ---------- */
+  @media (max-width:720px){
+    body{padding:10px 10px 16px}
+    .app{gap:10px}
+    .phead{padding:12px 13px;gap:10px}
+    .plogo{width:38px;height:38px;border-radius:10px}
+    .pname{font-size:15px}
+    .hero{padding:18px 16px;border-radius:16px}
+    .hero h1{font-size:21px;margin:10px 0 5px}
+    .hero p{font-size:12.5px;margin-bottom:13px}
+    .pane > .card{padding:14px 14px}
+    .stat{padding:12px 13px}
+    .stat .num{font-size:22px;margin-top:7px}
+    .tabs{padding:4px 5px;gap:1px;border-radius:12px}
+    .tab{padding:9px 10px;font-size:12.5px;gap:5px}
+    .tab svg{width:14px;height:14px}
+    .qrbox img{width:176px;height:176px}
+    .qrbox .meta{min-width:0;font-size:12px}
+    .kv{gap:6px 10px}
+    .card-head .desc{width:100%;margin-top:2px}
+    #toasts{right:12px;left:12px;bottom:12px}
+    .toast{max-width:none}
+    .card-head{margin-bottom:10px}
+    .row{padding:9px 11px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+    .sk:after{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="app">
+
+  <header class="card phead">
+    <div class="pl">
+      <img class="plogo" alt="logo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAIAAABt+uBvAAAOjElEQVR42u2ce4xdV3XGv2/t87j3jsfjxPEjkOAYTAgmj4Y0NAmmEKK2mAAKaVGKKC00KpWQkKAPtYJKLRJSES2gokJp1EJBAgKFUiGaQIgTMCShQGjiJDZJgLwcJ3Gwx565z3POXl//OPfO3PGb9t9z/pi5M3fvc/b9nbW+9a19RsPFvqM5jn9Yg6AB1ABqADWAGkANoAZQA6g5GkANoAZQA6gB1ABqADWAmqMB1ABqADWAGkANoAZQA6g5GkANoAZQA6gB1ABqADWAGkDNccwj+f+fwh0CyPGPEszAX/Ik0UEAhAQSdvz5AnwyeOlXAgjY8W+3BNdkBlFPOOm1TgIoOkgQICfLIki4wzh+LWFVGxBc41khYFggTv/lY72gE4QxMdOGOwDQECNG1coRU2cIxOwMYoS0/CYIEv3RivE1tXrBaYJWhliNfzkeZXDHoDzR7eT0H3HSCAmgu0JAJyeAwciriCxlngJgUSJL4Y7eSEZkCW66u7j/SbVzQoCw0PPf+/V00/pkVAocX3t6WSuiT8gSHlysPnVb2c5DCDjU1dbn6trL8/4IxuWJGtNhWcUv3Vkc6FueUi4BRgwLrMp1/VWZy5ZYuuBCMKQBzx6qvvz9KjpDgAsQzbDY13nP4RuvyAajOo7G90E6TgRJIOCu2Q7nu/GWe+JPnvTuQO4IhpkWLt4cXnyW/ehncfN6O39TEgK+cXfxwf+oNm9kJ2O9mt17tf2leMGZGJZHKBzrS/Oo8OmNtHO3n3U60gSP7Neo5JuukERxarDgwkxb//SN4svf1wvP9CSBBIgh4HBPIK+/SlM3g0ZFh0CXf+DLxUP7+PwNECCHoDTB3gPqDe1N25aWpZOmmNwx2+Ftu4ov3lHmiWeJuSuQTOCuHff5F+/QhtX4wk5d/xvpa17a+p9HvV8mTx1if0RCRtCUp8sZt5wFEI6kU+co0sAsCbufDImpO8Js28tKpK1YMUEguu57nNGTR/erFF1wRyAGhS7cJIBaSi2oph+I+UXf86RJyU/2yQUHJASiO8IV59WXoCCetIq5Y1UHX//h6OM3j9qp9h5I/vunyZ0PpzsfTHbsDrfeF+S88iW292A42E927haAK18S8tTne8xSZBnz/NT1eTmgqogDPQ0rjJwLQ/RHIBndeZQKBbMrz2d3FPslh6UqRztHnjFPqSk9WnppxKjSujl7+YvwzIIPSvRLOZBnzHImAVXEVAafUKQltDL+/KnyX24tW2m486HAYNFRRQ+Ai1G24wHd9gDMOChkBki/uiW94R2851H/yg9woGt1SNR5HB2w5XqxlFCTejfO9lGlVW2+a3uoE3lYYMtGK+IxxN2I/kjXbUvPXls9cRCtlE8f8i/eBTObUo2lSapD1Igi2l9em73shdXiAHnGPU/4TfeynZk0JdjHqSnJSr3UTT+Ov1gIYshzDka6eLNffi47Kfcv+Lcf8McPsJ0ZidJhBhD9Ahc+P71os9+8q9i/iKxemEByTUdL666/m2FUoIzj1CKxukO5ZnJ787YwGUUAvSFICUfnKcrIV12QEgD5s6erL9xRGac/n6aqPwgkhrJSltg1l+WSSH7rnuKrP/SZXJxyJ8sKvTKalgGZoay0ey+Glc22sTDQdZfHP3lDFszqivgHV8b3fq74wcPstI1QfWojBiONSsjJiScJhjL6575TzPcsT+tEYlGpnfq1v5acNpuUlUgG83+/Y/T4s8xTRo3zzYUY/W2vStutEKXAY2Rmd4AodDJ0h5gulFhZMTkldZVjsa/KsbqDfiFBEiD50gisvJlHAyIQHb0RAQqU4su2MEnCYl/RVVZYuzq5/tX+3T1xlqwcNjmTEcE0uQWshFaKz95efH5n7LQksF6OwGcOY8/e4sNvMxdn2/j8d4oPf803rmESIMhIEtHRHeK6KzTb0bBECMcSTiOkEGBErT3CpDqTODLyEAzREQwBCCYja6VUbfBW2pAjTrAixfKUa2cVI+ToZPzkrXG+P7ronLBxja2ZAaALz0lecV614/64YQ22XxyqyKVz1xesEz8EHuqhW4TSDYCTBIJhroM9T+JQz1e1E0K7HkOlMIpcHEFjX0oX1nQ8GJYWfxw7DWgcxVKd1+TEqeBYuTkprCQEwcY5NSE0iSGdQKRJvmorb7lHJJ329GHd8K24ulVtWMPnreMLNtgFm8JH3pbd+5ifNmObN4ZhIZsUVIEiJGYBBxerhb5AY6BRBnWHMGhQ4JpLddoqGxSKzu0X2233x0P9YBTAdgZRFKOPP6YRUUiOSarWsDqlqanc0PHMumuqq6gFTkcyP7oyJNNx2Btq+8XJbfcV39yFM+ZQxBDdisoPDfCTfTLEPK22bOTvbkte+NywOKBRS7dgqXqliX3068X8ImYyRKKKHIz8zdt0/tlmhsvOzaLTiEGhbVvTT7+TP9+vLLFB4TfcisMDTvs1I6JD4ZgmgUtyPNbaE9qLYPA45c7q2OPJPcmRTjrC/ua6rJ0V37iXDstSK4xJBIkALxx3P6K7Hi6vubR6z+tbRWRdsOrlESIZXc8uhFFJkIMR2qm//zq8/tK8/gT9kSofL29Y6Lyz0/M3CWRvGD/17VIwclkyx52UjugnBdgkr0BB4kk/rAQjyrhCyU+K9SgnTbjjtNnwwbfmV19S3fRj3/W4719ktyCELLE0gaRWys9/L851Rn/8mtZCH6GOHGJJqAelmaEo8aIz4/uvC1s2pgt9AQ5wutEnMSgkIZgWB5CP+/npyhuAKASu9NTQlKYSHHfmR9WxlVCnWp2lq+jUI0hCnmI48h89HDets1e8JNv2Yj/Y1aP7/cF9vmevdj+BR55lmrCI7OTJjXfG115SrV+TxFhfhgDlEGAGgaDclVht7ZWEY6inESKCTXYqNNbQOiohGBXFJcs5NWgsvi5Q8GkzeixSdawEo/vST1oyTeTJAElIAucXqz//THHvY+Gc9cXf/b6fdUbWynDx8+2SLZS8N9S37ik/+l8+iiELONjj/U/49nXsVj72FZMVFhFpQJbgoWeSt3+i/NBb/NJz84W+pmz0lDJqnC6sGx8BlDTWNE16TjOunFL7GLhqw2GiJGlJmI66UC3rLlUOsLYycGmyVaQ6HI/di7nQznH7A/Guh8Pps/bgU8nndsZOLpcWBpjv+qEewfDGy/MLN2kwghnduTiAIBeTAAk+7jyxeW3VG3p0zOTol+m7Pu033z1c3UHtXNwFqNbLJCCE8VfU1YggGAxJgsQQDEa605f0CEwCQmASYFbHWm21kIT6LdXrWYJVq1gSEExJ4LgfEsfiRaVhPNd1/DIPaFSxlal0nDbLW+6zrWeN3vCydLZlmPiN23eVDzzOdiZ3hoA1MyDQznRwcdxVkOyP4p+9njvuj//2bc6tCmlA5cn7bvQD3dHVl6QS1sywX7Cdoap8oVeXGPaGy5kuojfS4Z7XneTqDmZaYVC4GTs5+iPv9iGgLDkYjVtelwQd7muybehrOoSxqERgJsfiQEUFd0hexeVcjI7FvnojBUMg5mZYRFRxOZLGG2bRMdfBZ79Tfeg/NTfDKEIYlfHcjX7ROXb6KpYRD+3zH/5ULssylJGr8viFd6dpwr/9yui+J2xQhCLSjEVVfeztdtm54WNfH31mp7VSg8HFqorrVlOuqy/WO1+b3ftI9fdfq+Z7ZmRtwbpDVl6/1lx7rCiS1s74X7zRXnBmlgXduqv85C0qo2HcK+DwgJUIIE8000KsHZ/r7LX+V7+dnHl6YtSN3xt96S4I4542OhcHrOOxnamVyAWS7n7ZFv/Ta7JgifvYha6oYmUcd9sGMWAmsZ89yz1P1aUUIVg7R2KEdLjnf3QV168J//zN0Vd/YOvmrK6agoz1LrVtPTsklIXxlk2ShgNdSLhhh2/bWn7qdv/Rz5O1s5zkPxKDoVZ0HuhCE//9xC/sH2+uPvEOf+awPvI1Pb1gMzldFGVCCAwEgTLyQHesy4nxu3v4rzuqD7wleeCx6h9uFhlSo4/tFYONd28HBbujiQKa3XgnLthU/c7Lk8M9hCMBEavbPiyxym1YqHJlqbUyrmpPHLhQRQyGKKL+8Eq89ZXZWNcIC4zO+kbU25oEnj2swwOenoy1YFxoSQExIkaSNCMcNEqKy5udDGEcVmYwQxRtMibUrZQ4cUkEFOsiRdaw6/YwjhdOwoxWq1vdZk+2zCkoMboTUL08X2mxw3vf99e15seI553B/QvxyXn95oX6rYv01LzP99QdoD/isERRKU209Sx/z+vsra9Mi4oubNnAfYfigUV0MuQpWhnS4Nt/hetWh+eu5Xw3PnOI7VytVK1UWapgetNlfu1l2YY5PLgvVlGdHHnieYosRZ6olSJLlSXKE2SJB+Kstf6eq23dXGjnPH3GH97nwdjJlKfKU+Spt1LlKVrjKcoTGf3c5+jdr0tmcjtjNdPgP31aaep54q2UeVLPracjC6qvTtNVF+jtr07cw5LvXN60l5AESZrvad1qZqnNd/2hff7ofi0MaKa1q7BlI7ecaa3UFocwSkKakND+wyv+fcNcx8wooJVo/2HFsXDW47V+LvRHaGfsF36oK7Nx3IwbX1Jabh3dcdoqdnIbFAKRBXSH3hvWBXlShLS047Hc9qydZZraqJARrYy/WIijElY/pcH4CpUwZc5IYv0co7OM4DGfatTBlSYso9yRBuQpQ1g2aGXkqJT78hOo+rOlyYoWL3pdR+u3jrT8tdLVO/zBTumRWfRxt+Ea1/6TOuAqLvWzcCEN9esV61waMPUBj+xZePT/7liaVpur6c2R4z1mO2IHZvqqR23OTD1iPBWrf1SXdYqzjjSKp3KhY1nq5ASDTqVLxsms+oneAn7pJ7D/51m//JTm2XwDqAHUAGoANYAaQA2gBlBzNIAaQA2gBlADqAHUAGoANUcDqAHUAGoANYAaQA2gBlBzNIAaQA2gBlADqAHUAGoANYCa40TH/wL+nuZ7YtRMLgAAAABJRU5ErkJggg==" />
+      <div>
+        <div class="pname">腾讯频道管家 <span class="ver" id="ver-badge">v1.0.0 内测</span></div>
+        <div class="psub">腾讯频道控制台</div>
+      </div>
+    </div>
+    <div class="pr">
+      <span class="pill" id="pill-state"><span class="dot"></span><span>检测中</span></span>
+      <button class="icon-btn" id="btn-info" title="插件信息">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.2"/></svg>
+      </button>
+      <button class="icon-btn" id="btn-refresh" title="刷新">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <button class="tab active" data-tab="overview">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>总览
+    </button>
+    <button class="tab" data-tab="login">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20v.01M20 20v.01"/></svg>扫码登录
+    </button>
+    <button class="tab" data-tab="channel">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>频道与版块
+    </button>
+    <button class="tab" data-tab="post">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></svg>发帖
+    </button>
+    <button class="tab" data-tab="ai">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.8 4.6L18 9.4l-4.2 1.8L12 16l-1.8-4.8L6 9.4l4.2-1.8z"/><path d="M18 15l.9 2.1L21 18l-2.1.9L18 21l-.9-2.1L15 18l2.1-.9z"/></svg>AI 创作
+    </button>
+    <button class="tab" data-tab="feeds">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>帖子
+    </button>
+    <button class="tab" data-tab="task">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>定时任务
+    </button>
+    <button class="tab" data-tab="record">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3.5 12a8.5 8.5 0 1 1 2.6 6.1"/><path d="M3 19v-5h5"/><path d="M12 8v4l3 2"/></svg>操作记录
+    </button>
+    <button class="tab" data-tab="config">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 14.6a1.6 1.6 0 0 0 .3 1.8l.1.1a1.9 1.9 0 1 1-2.7 2.7l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.3a1.9 1.9 0 1 1-3.8 0v-.2a1.6 1.6 0 0 0-2.7-1.2l-.1.1a1.9 1.9 0 1 1-2.7-2.7l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3.9a1.9 1.9 0 1 1 0-3.8h.2a1.6 1.6 0 0 0 1.2-2.7l-.1-.1a1.9 1.9 0 1 1 2.7-2.7l.1.1a1.6 1.6 0 0 0 2.7-1.1V3.9a1.9 1.9 0 1 1 3.8 0v.2a1.6 1.6 0 0 0 2.7 1.2l.1-.1a1.9 1.9 0 1 1 2.7 2.7l-.1.1a1.6 1.6 0 0 0 1.1 2.7h.3a1.9 1.9 0 1 1 0 3.8h-.2a1.6 1.6 0 0 0-1.4 1z"/></svg>配置
+    </button>
+  </nav>
+
+  <section class="pane active" data-pane="overview">
+    <div class="hero">
+      <span class="chip">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12a8 8 0 0 1 16 0"/><rect x="3" y="12" width="4" height="7" rx="2"/><rect x="17" y="12" width="4" height="7" rx="2"/></svg>
+        腾讯频道 · 官方 CLI
+      </span>
+      <h1>腾讯频道管家</h1>
+      <p id="hero-desc">扫码登录后用账号身份发帖、评论、点赞、删帖、管成员，也支持定时发帖与 AI 现写。当前还没有绑定频道，先去「频道与版块」选一个。</p>
+      <div class="acts">
+        <button class="hbtn" data-goto="login">扫码登录</button>
+        <button class="hbtn ghost" data-goto="channel">读取频道</button>
+        <button class="hbtn ghost" data-goto="post">去发帖</button>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat">
+        <div class="top"><span class="ico blue"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18V7l8-3 8 3v11"/><path d="M9 21h6M12 14v7"/></svg></span>频道</div>
+        <div class="num" id="st-guilds">-</div>
+        <div class="sub" id="st-guilds-sub">正在读取</div>
+      </div>
+      <div class="stat">
+        <div class="top"><span class="ico amber"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>定时任务</div>
+        <div class="num" id="st-tasks">-</div>
+        <div class="sub" id="st-tasks-sub">启用 0 个</div>
+      </div>
+      <div class="stat">
+        <div class="top"><span class="ico green"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4z"/><path d="M4 9h16M8 13h8"/></svg></span>操作记录</div>
+        <div class="num" id="st-records">-</div>
+        <div class="sub" id="st-records-sub">最近 30 条</div>
+      </div>
+      <div class="stat">
+        <div class="top"><span class="ico purple"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 12a8 8 0 1 0-3 6.2L21 20l-1.2-4A7.9 7.9 0 0 0 20 12z"/></svg></span>帖子</div>
+        <div class="num" id="st-feeds">-</div>
+        <div class="sub" id="st-feeds-sub">最新 10 条</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>运行状态</h2>
+        <div class="desc">登录、绑定与执行层一览</div>
+      </div>
+      <div class="kv">
+        <div class="k">执行层</div>
+        <div class="v kv-inline">
+          <span id="ov-cli">-</span>
+          <button class="btn mini" id="btn-ov-update">检查更新</button>
+        </div>
+        <div class="k">登录</div><div class="v" id="ov-login">-</div>
+        <div class="k">默认发帖位置</div><div class="v" id="ov-bind">-</div>
+        <div class="k">对话模型</div><div class="v" id="ov-provider">-</div>
+        <div class="k">定时任务</div><div class="v" id="ov-tasks">-</div>
+        <div class="k">数据缓存</div><div class="v" id="ov-warm">-</div>
+      </div>
+      <div class="out" id="out-ov"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="login">
+    <div class="card">
+      <div class="card-head">
+        <h2>扫码登录</h2>
+        <div class="desc">手机 QQ 扫码同意后会自动检测结果，不用再点确认</div>
+      </div>
+      <div class="qrbox">
+        <img id="qr-img" alt="二维码" style="display:none" />
+        <div class="meta" id="qr-meta">还没生成二维码。点下面的「登录」，用要发帖的 QQ 账号扫码。</div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-login-start">登录</button>
+        <button class="btn" id="btn-login-again">重新登录</button>
+      </div>
+      <div class="out" id="out-login"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="channel">
+    <div class="card">
+      <div class="card-head">
+        <h2>频道与版块</h2>
+        <div class="desc">打开面板会自动读取，发帖版块也会自动选好</div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <div class="label">频道</div>
+          <select id="sel-guild"><option value="">正在读取…</option></select>
+        </div>
+        <div class="field">
+          <div class="label">版块</div>
+          <select id="sel-channel"><option value="">正在读取…</option></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btn-guilds">重新读取</button>
+        <button class="btn" id="btn-channels">读取版块</button>
+        <button class="btn primary" id="btn-bind">设为默认</button>
+      </div>
+      <div class="out" id="out-channels"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>详细状态</h2>
+        <div class="desc">CLI 版本、登录态、当前模型与绑定位置</div>
+      </div>
+      <div class="kv">
+        <div class="k">CLI</div>
+        <div class="kv-inline"><span id="kv-cli">-</span><button class="btn mini" id="btn-cli-update" title="检查 tencent-channel-cli 有没有新版本，有就自动升级">检查更新</button></div>
+        <div class="k">登录</div><div id="kv-login">-</div>
+        <div class="k">模型</div><div id="kv-provider">-</div>
+        <div class="k">绑定</div><div id="kv-bind">-</div>
+        <div class="k">任务</div><div id="kv-tasks">-</div>
+        <div class="k">记录</div><div id="kv-records">-</div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btn-refresh-2">刷新</button>
+      </div>
+      <div class="out" id="out-stats"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="post">
+    <div class="card">
+      <div class="card-head">
+        <h2>发帖</h2>
+        <div class="desc">有标题按长贴发，没标题按短贴发</div>
+      </div>
+      <div class="field">
+        <div class="label">标题（可留空）</div>
+        <input id="in-title" placeholder="例如：周末活动预告" />
+      </div>
+      <div class="field">
+        <div class="label">正文</div>
+        <textarea id="in-content" placeholder="支持 Markdown，例如 ### 小标题 / - 列表项"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-post">发布到绑定版块</button>
+        <button class="btn" data-goto="feeds">看看已发的帖子</button>
+      </div>
+      <div class="out" id="out-post"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="ai">
+    <div class="card">
+      <div class="card-head">
+        <h2>AI 写帖</h2>
+        <div class="desc">用 AstrBot 当前对话模型，先出草稿再决定发不发</div>
+      </div>
+      <div class="field">
+        <div class="label">主题 / 要求</div>
+        <textarea id="in-ai" placeholder="例如：周末语音房活动预告，晚上八点开始，带一个报名问题"></textarea>
+      </div>
+      <div class="field">
+        <div class="label">调性（可留空，会记到配置里）</div>
+        <input id="in-style" placeholder="例如：轻松、二次元、多用 emoji" />
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-ai-draft">生成草稿</button>
+        <button class="btn" id="btn-ai-publish">生成并发布</button>
+        <button class="btn" id="btn-ai-interactive">生互动帖并发布</button>
+      </div>
+      <div class="out" id="out-ai"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="feeds">
+    <div class="card">
+      <div class="card-head">
+        <h2>帖子</h2>
+        <div class="desc" id="feeds-desc">最近 10 条，可点赞、让 AI 接一句、复制帖子 ID</div>
+      </div>
+      <div class="actions" style="margin-top:0;margin-bottom:12px">
+        <button class="btn" id="btn-feeds">刷新</button>
+        <button class="btn ghost" id="btn-feeds-prev" hidden>上一页</button>
+        <span class="desc" id="feeds-page" style="margin:0 2px">第 1 页</span>
+        <button class="btn ghost" id="btn-feeds-next" hidden>下一页</button>
+      </div>
+      <div class="list" id="feed-list"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="task">
+    <div class="card">
+      <div class="card-head">
+        <h2>新建定时任务</h2>
+        <div class="desc">时间规则写法：每天 09:00 / 每周五 20:30 / 2026-12-20 09:00 / 每隔 2小时</div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <div class="label">时间规则</div>
+          <input id="in-sched" placeholder="每天 09:00" />
+        </div>
+        <div class="field">
+          <div class="label">类型</div>
+          <select id="sel-task-mode">
+            <option value="text">固定文案</option>
+            <option value="ai">AI 现写</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <div class="label">标题（固定文案可留空）</div>
+        <input id="in-task-title" placeholder="例如：早安打卡" />
+      </div>
+      <div class="field">
+        <div class="label">正文 / AI 主题要求</div>
+        <textarea id="in-task-body" style="min-height:72px" placeholder="固定文案填正文；AI 模式填主题要求"></textarea>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="btn-task-add">添加任务</button>
+      </div>
+      <div class="out" id="out-task"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>任务列表</h2>
+        <div class="desc">可暂停、恢复或删除</div>
+      </div>
+      <div class="list" id="task-list"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="record">
+    <div class="card">
+      <div class="card-head">
+        <h2>操作记录</h2>
+        <div class="desc">发帖、删帖、禁言等最近 30 条</div>
+      </div>
+      <div class="actions" style="margin-top:0;margin-bottom:12px">
+        <button class="btn" id="btn-record-clear">清空记录</button>
+      </div>
+      <div class="list" id="record-list"></div>
+    </div>
+  </section>
+
+  <section class="pane" data-pane="config">
+    <div class="card">
+      <div class="card-head">
+        <h2>自动发送</h2>
+        <div class="desc">每到判定间隔掷一次概率，命中才让 AI 动手；关掉就完全不动作</div>
+      </div>
+
+      <div class="auto-row">
+        <div class="main">
+          <div class="title">AI 自动发帖</div>
+          <div class="meta">按「AI 调性」现写一条帖子，发到默认频道与版块</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="sw-auto-post" /><i></i></label>
+      </div>
+      <div class="chance">
+        <div class="chance-head"><span>发帖概率</span><b id="lb-auto-post">30%</b></div>
+        <input type="range" id="rg-auto-post" min="0" max="100" step="5" value="30" />
+      </div>
+
+      <div class="auto-row">
+        <div class="main">
+          <div class="title">AI 自动评论</div>
+          <div class="meta">挑最近一条还没评论过的帖子，用当前人格留一句话（跳过自己发的）</div>
+        </div>
+        <label class="switch"><input type="checkbox" id="sw-auto-comment" /><i></i></label>
+      </div>
+      <div class="chance">
+        <div class="chance-head"><span>评论概率</span><b id="lb-auto-comment">30%</b></div>
+        <input type="range" id="rg-auto-comment" min="0" max="100" step="5" value="30" />
+      </div>
+
+      <div class="grid2">
+        <div class="field">
+          <div class="label">判定间隔（分钟）</div>
+          <input id="in-auto-interval" type="number" min="5" max="1440" step="5" value="60" />
+        </div>
+        <div class="field">
+          <div class="label">自动发帖主题（可留空）</div>
+          <input id="in-auto-prompt" placeholder="例如：每周三的游戏闲聊" />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" id="btn-auto-save">保存</button>
+        <button class="btn" id="btn-auto-test-post">试发一条</button>
+        <button class="btn" id="btn-auto-test-comment">试评一条</button>
+      </div>
+      <div class="out" id="out-auto"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>运行情况</h2>
+        <div class="desc">概率只在间隔到点时掷一次，没命中就等下一轮</div>
+      </div>
+      <div class="kv">
+        <div class="k">状态</div><div id="kv-auto-state">—</div>
+        <div class="k">下次判定</div><div id="kv-auto-next">—</div>
+        <div class="k">已自动发帖</div><div id="kv-auto-post">0 次</div>
+        <div class="k">已自动评论</div><div id="kv-auto-comment">0 次</div>
+        <div class="k">上次命中</div><div id="kv-auto-last">还没命中过</div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>腾讯频道管家 · WebUI 视图</span>
+    <span class="dot-sep">·</span>
+    <span id="foot-ver">v1.0.0 内测</span>
+    <span class="dot-sep">·</span>
+    <span>数据仅在 AstrBot 本地处理</span>
+    <span class="dot-sep">·</span>
+    <span>插件作者：<a href="https://github.com/1023286457" target="_blank" rel="noreferrer">简单么么熊</a></span>
+    <span class="dot-sep">·</span>
+    <span>QQ：1023286457</span>
+    <span class="dot-sep">·</span>
+    <span>腾讯频道：AI互联</span>
+    <span class="dot-sep">·</span>
+    <span>© 2026 简单么么熊</span>
+  </footer>
+
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function () {
+  var PLUGIN = "astrbot_plugin_qq_channel";
+  var state = null;
+
+  function $(id) { return document.getElementById(id); }
+
+  function bridge() {
+    return window.AstrBotPluginView || window.AstrBotPluginPage || null;
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  var ICONS = {
+    ok: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.2 12.3l2.6 2.5 5-5"/></svg>',
+    err: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.2l8 15.6H4z"/><path d="M12 10v4M12 17.2v.1"/></svg>'
+  };
+
+  // kind: "ok"（默认，绿色勾）| "err" | "warn"
+  function toast(msg, kind, duration) {
+    if (kind === true) { kind = "err"; }
+    kind = kind === "err" || kind === "warn" ? kind : "ok";
+    var secs = duration || 3600;
+    var box = document.createElement("div");
+    box.className = "toast is-" + kind;
+    box.innerHTML = '<span class="t-icon">' + ICONS[kind] + '</span><div class="t-copy">' + esc(msg) + "</div>" +
+      '<i class="t-bar" style="animation-duration:' + secs + 'ms"></i>';
+    $("toasts").appendChild(box);
+    window.requestAnimationFrame(function () { box.classList.add("show"); });
+    setTimeout(function () {
+      box.classList.remove("show");
+      setTimeout(function () { box.remove(); }, 220);
+    }, secs);
+  }
+
+  function unwrap(resp) {
+    if (!resp) return {};
+    var data = resp.data && resp.data.data !== undefined ? resp.data.data : resp.data;
+    return data === undefined || data === null ? resp : data;
+  }
+
+  async function apiGet(endpoint) {
+    var b = bridge();
+    if (b && typeof b.apiGet === "function") {
+      if (typeof b.ready === "function") { try { await b.ready(); } catch (e) {} }
+      return unwrap(await b.apiGet(endpoint));
+    }
+    var url = "/api/v1/plugins/extensions/" + encodeURIComponent(PLUGIN) + "/" + endpoint;
+    var resp = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return unwrap(await resp.json());
+  }
+
+  async function apiPost(endpoint, body) {
+    var b = bridge();
+    if (b && typeof b.apiPost === "function") {
+      if (typeof b.ready === "function") { try { await b.ready(); } catch (e) {} }
+      return unwrap(await b.apiPost(endpoint, body || {}));
+    }
+    var url = "/api/v1/plugins/extensions/" + encodeURIComponent(PLUGIN) + "/" + endpoint;
+    var resp = await fetch(url, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body || {})
+    });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    return unwrap(await resp.json());
+  }
+
+  function showOut(id, text, isErr) {
+    var el = $(id);
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "out show" + (isErr ? " err" : "");
+  }
+
+  function hideOut(id) {
+    var el = $(id);
+    if (el) el.className = "out";
+  }
+
+  function applyTheme(isDark) {
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+  }
+
+  /* ---------- 数据新鲜度：同一份数据 15 秒内复用，来回切标签不重复打接口 ---------- */
+  var FRESH_MS = 15000;
+  var lastAt = {};
+
+  function markFresh(key) { lastAt[key] = Date.now(); }
+
+  function isFresh(key, ms) {
+    return !!lastAt[key] && Date.now() - lastAt[key] < (ms || FRESH_MS);
+  }
+
+  /* 按钮忙碌态：防止连点重复提交，结束后自动恢复 */
+  async function withBtn(btn, task) {
+    if (!btn) return task();
+    if (btn.disabled) return undefined;
+    btn.disabled = true;
+    btn.classList.add("is-busy");
+    try {
+      return await task();
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove("is-busy");
+    }
+  }
+
+  /* 指标卡首屏骨架 */
+  function skeletonOn() {
+    ["st-guilds", "st-tasks", "st-records", "st-feeds"].forEach(function (id) {
+      var el = $(id);
+      if (el && el.textContent.trim() === "-") el.classList.add("sk");
+    });
+  }
+
+  function skeletonOff() {
+    ["st-guilds", "st-tasks", "st-records", "st-feeds"].forEach(function (id) {
+      var el = $(id);
+      if (el) el.classList.remove("sk");
+    });
+  }
+
+  function feedSkeleton() {
+    var box = $("feed-list");
+    if (!box || box.dataset.loaded) return;
+    box.innerHTML = '<div class="sk-row"><div class="sk"></div><div class="sk"></div></div>' +
+      '<div class="sk-row"><div class="sk"></div><div class="sk"></div></div>' +
+      '<div class="sk-row"><div class="sk"></div><div class="sk"></div></div>';
+  }
+
+  /* ---------- 标签切换 ---------- */
+  var currentTab = "overview";
+
+  // 每个标签页「跳过来时刷新一次」用哪个加载函数
+  function refreshPane(name, force) {
+    switch (name) {
+      case "channel":
+        if (force || !isFresh("channel") || !isFresh("stats")) {
+          loadStats(!!force);
+          loadGuilds(true, !!force);
+        }
+        break;
+      case "feeds":
+        if (force || !isFresh("feeds")) loadFeeds(!!force);
+        break;
+      case "overview":
+      case "login":
+      case "task":
+      case "record":
+      case "config":
+        if (force || !isFresh("stats")) loadStats(!!force);
+        break;
+      default:
+        // 发帖、AI 创作这两页没有需要远程读取的数据
+        break;
+    }
+  }
+
+  function switchTab(name, opts) {
+    if (!name) return;
+    var changed = name !== currentTab;
+    currentTab = name;
+    var tabs = document.querySelectorAll(".tab");
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle("active", tabs[i].dataset.tab === name);
+    }
+    var panes = document.querySelectorAll(".pane");
+    for (var j = 0; j < panes.length; j++) {
+      panes[j].classList.toggle("active", panes[j].dataset.pane === name);
+    }
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { window.scrollTo(0, 0); }
+    // 从别的标签跳过来就自动刷新这一页；同页再点不重复刷
+    if (changed && !(opts && opts.skipRefresh)) refreshPane(name);
+  }
+
+  // 右上角圆按钮：全部刷新（统计 + 频道版块 + 帖子，全部绕过缓存）
+  async function refreshAll() {
+    var btn = $("btn-refresh");
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    try {
+      await Promise.all([loadStats(true), loadGuilds(true, true), loadFeeds(true)]);
+      toast("已刷新");
+    } catch (e) {
+      toast("刷新失败：" + (e && e.message ? e.message : e), "err", 5000);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function setStatePill(ok, text) {
+    var el = $("pill-state");
+    el.className = "pill " + (ok ? "ok" : "off");
+    el.lastElementChild.textContent = text;
+  }
+
+  /* 只在与当前值不同时才写 DOM，避免每次刷新都整片重排 */
+  function setTxt(id, text) {
+    var el = $(id);
+    if (!el) return;
+    var next = String(text == null ? "" : text);
+    if (el.textContent !== next) el.textContent = next;
+  }
+
+  function renderStats(data) {
+    state = data;
+    var cli = data.cli || {};
+    var s = data.settings || {};
+    var counts = data.counts || {};
+
+    var ready = !!cli.available && !!data.logged_in;
+    setStatePill(ready, !cli.available ? "CLI 未就绪" : (data.logged_in ? "运行中 · 已登录" : "运行中 · 未登录"));
+    setTxt("ver-badge", "v" + (data.version || "1.0.0") + " 内测");
+    setTxt("foot-ver", "v" + (data.version || "1.0.0") + " 内测");
+    skeletonOff();
+
+    setTxt("st-tasks", counts.tasks || 0);
+    setTxt("st-tasks-sub", "启用 " + (counts.enabled || 0) + " 个");
+    setTxt("st-records", counts.records || 0);
+    if (s.guild_id) {
+      setTxt("st-guilds-sub", "已绑定：" + (s.guild_name || s.guild_id));
+    }
+
+    var inst = data.cli_install || {};
+    var kvCli = $("kv-cli");
+    if (cli.available) {
+      setTxt("kv-cli", "已就绪 · " + (cli.version || "版本未知"));
+      if (kvCli) kvCli.title = cli.path || "";
+    } else if (inst.state === "running") {
+      setTxt("kv-cli", "未就绪 · 正在自动安装 tencent-channel-cli…");
+      if (kvCli) kvCli.title = "";
+    } else if (inst.error) {
+      setTxt("kv-cli", inst.error);
+      if (kvCli) kvCli.title = "";
+    } else {
+      setTxt("kv-cli", cli.error || "未安装 tencent-channel-cli");
+      if (kvCli) kvCli.title = "";
+    }
+    setTxt("kv-login", data.logged_in ? "已登录，可以发帖" : "未登录，先扫码授权");
+    setTxt("kv-provider", data.provider || "还没配对话模型");
+    setTxt("kv-bind", s.guild_id
+      ? ((s.guild_name || "-") + " / " + (s.channel_name || "-") + "（" + s.guild_id + " · " + (s.channel_id || "-") + "）")
+      : "还没绑定，去「频道与版块」选一个");
+    setTxt("kv-tasks", "共 " + (counts.tasks || 0) + " 个，启用 " + (counts.enabled || 0) + " 个");
+    setTxt("kv-records", (counts.records || 0) + " 条");
+
+    if (document.activeElement !== $("in-style") && s.ai_style) $("in-style").value = s.ai_style;
+
+    var heroText;
+    if (!cli.available) {
+      heroText = inst.state === "running"
+        ? "检测到还没装 tencent-channel-cli，正在后台自动安装（要联网，大约十几秒到一分钟），装好后刷新这个页面就行。"
+        : (inst.error || "没找到 tencent-channel-cli。插件会在启动时自动安装，也可以手动执行 npm install -g tencent-channel-cli。");
+    } else if (!data.logged_in) {
+      heroText = "CLI 已就绪，但还没登录。点下面「扫码登录」，用要发帖的那个 QQ 账号扫码并同意授权。";
+    } else if (!s.guild_id) {
+      heroText = "已登录，还没绑定频道。去「频道与版块」选好默认发帖位置，之后发帖和定时任务都用它。";
+    } else {
+      heroText = "已登录并绑定「" + (s.guild_name || s.guild_id) + " / " + (s.channel_name || "全部") + "」。可以直接发帖、让 AI 现写，或去定时任务安排每天的内容。";
+    }
+    setTxt("hero-desc", heroText);
+
+    // 总览页的运行状态卡
+    setTxt("ov-cli", cli.available ? ("已就绪 · " + (cli.version || "版本未知"))
+      : (inst.state === "running" ? "正在自动安装" : "未就绪"));
+    setTxt("ov-login", data.logged_in ? "已登录，可以发帖" : "未登录，需要扫码授权");
+    setTxt("ov-bind", s.guild_id
+      ? ((s.guild_name || s.guild_id) + " / " + (s.channel_name || "全部"))
+      : "还没绑定");
+    setTxt("ov-provider", data.provider || "还没配对话模型");
+    setTxt("ov-tasks", "共 " + (counts.tasks || 0) + " 个，启用 " + (counts.enabled || 0) + " 个");
+
+    // 预热状态：进页面时数据是不是现成的
+    var warm = data.warm || {};
+    var warmText = "等待首次预热";
+    if (warm.state === "running") warmText = "正在预热 · " + (warm.step || "读取数据");
+    else if (warm.state === "done") warmText = "已预热 · " + ageText(warm.at);
+    else if (warm.state === "skip") warmText = "未预热 · " + (warm.step || "条件不满足");
+    else if (warm.state === "failed") warmText = "预热失败 · " + String(warm.error || "").slice(0, 40);
+    setTxt("ov-warm", warmText);
+
+    if (data.last_error) showOut("out-stats", "最近一次报错：" + data.last_error, true);
+    renderTasks(data.tasks || []);
+    renderRecords(data.records || []);
+    if (data.auto) renderAuto(data.auto);
+    markFresh("stats");
+  }
+
+  function pctText(value) {
+    return Math.max(0, Math.min(100, Math.round(Number(value) || 0))) + "%";
+  }
+
+  // 时间戳（秒）转「x 秒前 / x 分钟前」
+  function ageText(ts) {
+    if (!ts) return "";
+    var d = Math.max(0, Math.round(Date.now() / 1000 - Number(ts)));
+    if (d < 60) return d + " 秒前";
+    if (d < 3600) return Math.round(d / 60) + " 分钟前";
+    return Math.round(d / 3600) + " 小时前";
+  }
+
+  // 滑块左侧按百分比上色，看起来像「已选中的比例」
+  function paintRange(el) {
+    if (!el) return;
+    var v = Math.max(0, Math.min(100, Number(el.value) || 0));
+    el.style.background = "linear-gradient(90deg,rgba(47,107,255,.92) 0%,rgba(91,140,255,.72) " +
+      v + "%,var(--glass-3) " + v + "%)";
+  }
+
+  function renderAuto(a) {
+    if (!a) return;
+    var post = $("sw-auto-post"), comment = $("sw-auto-comment");
+    var rgPost = $("rg-auto-post"), rgComment = $("rg-auto-comment");
+    var wantPost = !!a.post_on, wantComment = !!a.comment_on;
+    if (post.checked !== wantPost) post.checked = wantPost;
+    if (comment.checked !== wantComment) comment.checked = wantComment;
+    var vPost = String(a.post_chance || 0), vComment = String(a.comment_chance || 0);
+    if (rgPost.value !== vPost) { rgPost.value = vPost; paintRange(rgPost); }
+    if (rgComment.value !== vComment) { rgComment.value = vComment; paintRange(rgComment); }
+    setTxt("lb-auto-post", pctText(a.post_chance));
+    setTxt("lb-auto-comment", pctText(a.comment_chance));
+    if (document.activeElement !== $("in-auto-interval")) {
+      var iv = String(a.interval || 60);
+      if ($("in-auto-interval").value !== iv) $("in-auto-interval").value = iv;
+    }
+    if (document.activeElement !== $("in-auto-prompt")) {
+      var pv = a.prompt || "";
+      if ($("in-auto-prompt").value !== pv) $("in-auto-prompt").value = pv;
+    }
+    var live = a.post_on || a.comment_on;
+    setTxt("kv-auto-state", live ? "运行中 · 每 " + (a.interval || 60) + " 分钟判定一次" : "已关闭");
+    setTxt("kv-auto-next", live ? (a.next || "等待排期") : "—");
+    setTxt("kv-auto-post", (a.post_runs || 0) + " 次");
+    setTxt("kv-auto-comment", (a.comment_runs || 0) + " 次");
+    setTxt("kv-auto-last", a.last
+      ? (a.last + (a.last_kind === "comment" ? " · 自动评论" : " · 自动发帖"))
+      : "还没命中过");
+  }
+
+  /* 列表重绘：内容签名没变就整段跳过，避免无意义的 DOM 重建 */
+  function paint(box, html) {
+    if (!box) return;
+    if (box.dataset.sig === html) return;
+    box.innerHTML = html;
+    box.dataset.sig = html;
+  }
+
+  function renderTasks(tasks) {
+    var box = $("task-list");
+    if (!tasks.length) { paint(box, '<div class="empty">还没有定时任务</div>'); return; }
+    paint(box, tasks.map(function (t) {
+      var meta = (t.label || "-") + " · " + (t.ai ? "AI" : "文案") + " · 已跑 " + (t.runs || 0) + " 次 · 下次 " + (t.next_run || "-");
+      return '<div class="row">' +
+        '<div class="main"><div class="title">#' + esc(t.id) + " " + esc(t.title || "-") + '</div>' +
+        '<div class="meta">' + esc(meta) + '</div></div>' +
+        '<div class="ops">' +
+        '<button class="btn mini" data-task-toggle="' + esc(t.id) + '">' + (t.enabled ? "暂停" : "恢复") + "</button>" +
+        '<button class="btn mini danger" data-task-del="' + esc(t.id) + '">删除</button>' +
+        "</div></div>";
+    }).join(""));
+  }
+
+  function renderRecords(records) {
+    var box = $("record-list");
+    if (!records.length) { paint(box, '<div class="empty">还没有记录</div>'); return; }
+    paint(box, records.map(function (r) {
+      return '<div class="row"><div class="main"><div class="title">' +
+        (r.ok ? "✅" : "❌") + " " + esc(r.kind) + " · " + esc(r.title) +
+        '</div><div class="meta">' + esc(r.t) + " " + esc(r.msg || "") + "</div></div></div>";
+    }).join(""));
+  }
+
+  function copyText(text) {
+    if (!text) return;
+    var done = function () { toast("已复制帖子 ID"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { toast("复制失败，长按可手动选择", true); });
+      return;
+    }
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { toast("复制失败，请手动选择", true); }
+    document.body.removeChild(ta);
+  }
+
+  var feedPage = 1;
+
+  function renderFeeds(feeds, age, page, hasMore) {
+    var box = $("feed-list");
+    feedPage = page || 1;
+    setTxt("st-feeds", feeds.length);
+    setTxt("feeds-page", "第 " + feedPage + " 页");
+    var prev = $("btn-feeds-prev");
+    var next = $("btn-feeds-next");
+    if (prev) prev.hidden = feedPage <= 1;
+    if (next) next.hidden = !hasMore;
+    // 帖子页说明里带上「这份数据多久了」，能看出是不是吃的缓存
+    setTxt("feeds-desc", age === undefined || age < 0
+      ? "本页 " + feeds.length + " 条，可点赞、让 AI 接一句、复制帖子 ID"
+      : "本页 " + feeds.length + " 条 · 缓存于 " + ageText(Math.round(Date.now() / 1000) - age));
+    box.dataset.loaded = "1";
+    if (!feeds.length) { paint(box, '<div class="empty">还没有帖子</div>'); return; }
+    paint(box, feeds.map(function (f) {
+      var who = f.author || "未知作者";
+      var meta = who + " · " + (f.create_text || "-") + " · 赞 " + (f.likes || 0) + " · 评论 " + (f.comments || 0);
+      var content = String(f.content || "").trim();
+      var body = f.title && content && content !== f.title
+        ? '<div class="snippet">' + esc(content.length > 80 ? content.slice(0, 80) + "…" : content) + "</div>"
+        : "";
+      return '<div class="row"><div class="main"><div class="title">' +
+        esc(f.title || content || "(无标题)") + '</div><div class="meta">' + esc(meta) + "</div>" + body + "</div>" +
+        '<div class="ops">' +
+        '<button class="btn mini" data-feed-like="' + esc(f.id) + '">点赞</button>' +
+        '<button class="btn mini" data-feed-cmt="' + esc(f.id) + '">AI 评论</button>' +
+        '<button class="btn mini ghost" data-feed-copy="' + esc(f.id) + '" title="复制帖子 ID：' + esc(f.id) + '">复制 ID</button>' +
+        "</div></div>";
+    }).join(""));
+    markFresh("feeds");
+  }
+
+  /* 同一时刻只跑一份请求：并发的调用共享同一个 Promise，都等得到结果 */
+  var statsPromise = null;
+
+  function loadStats(force) {
+    if (statsPromise) return statsPromise;
+    skeletonOn();
+    statsPromise = (force ? apiPost("stats", { force: true }) : apiGet("stats"))
+      .then(function (data) { renderStats(data); })
+      .catch(function (e) { showOut("out-stats", "状态读取失败：" + e.message, true); })
+      .then(function () { statsPromise = null; }, function () { statsPromise = null; });
+    return statsPromise;
+  }
+
+  var pollTimer = null;
+  var pollLeft = 0;
+  var loginPending = false;           // 登录轮询进行中（页面切到后台时暂停）
+
+  function stopAutoPoll() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function startAutoPoll(resume) {
+    stopAutoPoll();
+    if (!resume) pollLeft = 30;
+    pollTimer = setInterval(function () {
+      pollLeft -= 1;
+      if (pollLeft <= 0) { stopAutoPoll(); loginPending = false; return; }
+      loginPoll(true);
+    }, 4000);
+  }
+
+  async function loginStart(force) {
+    hideOut("out-login");
+    stopAutoPoll();
+    loginPending = false;
+    $("btn-login-start").disabled = true;
+    $("btn-login-again").disabled = true;
+    try {
+      var res = await apiPost("login", { action: "start", force: !!force });
+      if (res.ok === false) throw new Error(res.error || "生成失败");
+      if (res.already_logged_in) {
+        $("qr-img").style.display = "none";
+        $("qr-meta").textContent = res.message || "已经登录过了，可以直接发帖。要换账号点「重新登录」。";
+        toast("已经登录过，可直接发帖");
+        loadStats();
+        return;
+      }
+      var src = "";
+      if (res.qrcode_base64) src = "data:image/png;base64," + res.qrcode_base64;
+      if (src) { $("qr-img").src = src; $("qr-img").style.display = "block"; }
+      var mins = res.expires_in ? Math.max(1, Math.round(res.expires_in / 60)) : 0;
+      $("qr-meta").innerHTML = (res.verification_uri
+        ? '授权链接（手机可点）：<a href="' + esc(res.verification_uri) + '" target="_blank" rel="noreferrer">' + esc(res.verification_uri) + "</a><br>"
+        : "") + (mins ? "有效期约 " + mins + " 分钟。" : "") + "扫码后在手机上点「同意」，页面会自动检测结果。";
+      if (!src) $("qr-meta").textContent += "\n二维码图片在：" + (res.qrcode_path || "-");
+      toast(force ? "已生成新的登录二维码，请重新扫码" : "二维码已生成，扫码后会自动登录");
+      loginPending = true;
+      startAutoPoll(false);
+    } catch (e) {
+      showOut("out-login", e.message, true);
+    } finally {
+      $("btn-login-start").disabled = false;
+      $("btn-login-again").disabled = false;
+    }
+  }
+
+  var pollBusy = false;
+
+  async function loginPoll(silent) {
+    if (pollBusy) return;
+    pollBusy = true;
+    try {
+      var res = await apiPost("login", { action: "poll" });
+      if (res.ok) {
+        stopAutoPoll();
+        loginPending = false;
+        showOut("out-login", "登录成功，可以发帖了。");
+        toast("登录成功");
+        lastAt = {};
+        loadStats();
+        if (state && state.settings && state.settings.guild_id) loadFeeds(true);
+      } else if (!silent) {
+        showOut("out-login", "还没拿到授权，确认手机上点了「同意」再试一次。", true);
+      }
+    } catch (e) {
+      if (!silent) showOut("out-login", e.message, true);
+    } finally {
+      pollBusy = false;
+    }
+  }
+
+  async function loadGuilds(silent, force) {
+    if (!silent) hideOut("out-channels");
+    try {
+      var res = await apiPost("guilds", { force: !!force });
+      if (res.ok === false) throw new Error(res.error || "读取失败");
+      renderGuildOptions(res.guilds || [], res.selected || (state && state.settings ? state.settings.guild_id : ""));
+      renderChannels(res.channels || []);
+      setTxt("st-guilds", (res.guilds || []).length);
+      markFresh("channel");
+      await autoFixBinding(res);
+      showOut("out-channels", "读到 " + (res.guilds || []).length + " 个频道，" + (res.channels || []).length + " 个版块");
+    } catch (e) {
+      if (!silent) showOut("out-channels", e.message, true);
+      else setTxt("out-channels", "自动读取失败：" + e.message);
+    }
+  }
+
+  /* 频道下拉：内容没变就不重建（重建会把当前选中项也冲掉） */
+  function renderGuildOptions(guilds, want) {
+    var html = guilds.map(function (g) {
+      return '<option value="' + esc(g.id) + '">' + esc(g.name || g.id) + "</option>";
+    }).join("") || '<option value="">没有频道</option>';
+    var sel = $("sel-guild");
+    if (sel.dataset.sig !== html) {
+      sel.innerHTML = html;
+      sel.dataset.sig = html;
+    }
+    if (want) sel.value = want;
+  }
+
+  /* 版块自动选好；绑定的版块失效时，自动改成能发帖的版块并保存 */
+  async function autoFixBinding(res) {
+    var selC = $("sel-channel");
+    var channels = res.channels || [];
+    var feed = res.feed_channel || {};
+    var cur = state && state.settings ? state.settings.channel_id : "";
+    var ids = channels.map(function (c) { return c.id; });
+    var target = ids.indexOf(cur) >= 0 ? cur : (feed.id || ids[0] || "");
+    if (target) selC.value = target;
+    if (target && cur !== target) {
+      var name = "";
+      for (var i = 0; i < channels.length; i++) if (channels[i].id === target) name = channels[i].name;
+      var gName = $("sel-guild").selectedOptions[0] ? $("sel-guild").selectedOptions[0].textContent : "";
+      try {
+        await apiPost("settings", {
+          guild_id: $("sel-guild").value, channel_id: target,
+          guild_name: gName, channel_name: name || "全部"
+        });
+        toast(cur ? "原版块不可用，已自动换成「" + (name || "全部") + "」" : "已自动选好发帖版块");
+        loadStats();
+      } catch (e) { /* 保存失败不影响当前页面使用 */ }
+    }
+  }
+
+  function renderChannels(channels) {
+    var selC = $("sel-channel");
+    var html = (channels || []).map(function (c) {
+      var tip = c.feed ? "（发帖版块）" : (String(c.name || "").indexOf("空间") === 0 ? "（空间，不能直接发帖）" : "");
+      return '<option value="' + esc(c.id) + '">' + esc(c.name || c.id) + tip + "</option>";
+    }).join("") || '<option value="">没有版块</option>';
+    if (selC.dataset.sig !== html) {
+      selC.innerHTML = html;
+      selC.dataset.sig = html;
+    }
+    var cur = state && state.settings ? state.settings.channel_id : "";
+    if (cur) selC.value = cur;
+  }
+
+  async function loadChannels() {
+    var gid = $("sel-guild").value;
+    if (!gid) { showOut("out-channels", "先选一个频道", true); return; }
+    hideOut("out-channels");
+    return withBtn($("btn-channels"), async function () {
+      try {
+        var res = await apiPost("guilds", { guild_id: gid });
+        if (res.ok === false) throw new Error(res.error || "读取失败");
+        renderChannels(res.channels || []);
+        await autoFixBinding(res);
+        showOut("out-channels", "读到 " + (res.channels || []).length + " 个版块");
+      } catch (e) {
+        showOut("out-channels", e.message, true);
+      }
+    });
+  }
+
+  async function bindDefault() {
+    var guild = $("sel-guild").value;
+    var channel = $("sel-channel").value;
+    if (!guild || !channel) { showOut("out-channels", "先选频道和版块", true); return; }
+    var guildName = $("sel-guild").selectedOptions[0] ? $("sel-guild").selectedOptions[0].textContent : "";
+    var channelName = $("sel-channel").selectedOptions[0] ? $("sel-channel").selectedOptions[0].textContent : "";
+    return withBtn($("btn-bind"), async function () {
+      try {
+        var res = await apiPost("settings", {
+          guild_id: guild, channel_id: channel,
+          guild_name: guildName, channel_name: channelName
+        });
+        if (res.ok === false) throw new Error(res.error || "保存失败");
+        toast("已设为默认发帖位置");
+        lastAt = {};
+        loadStats(true);
+      } catch (e) {
+        showOut("out-channels", e.message, true);
+      }
+    });
+  }
+
+  async function doPost() {
+    var title = $("in-title").value.trim();
+    var content = $("in-content").value.trim();
+    if (!content) { showOut("out-post", "正文不能为空", true); return; }
+    hideOut("out-post");
+    return withBtn($("btn-post"), async function () {
+      try {
+        var res = await apiPost("post", { title: title, content: content, channel_id: ($("sel-channel").value || "") });
+        if (res.ok === false) throw new Error(res.error || "发帖失败");
+        showOut("out-post", "已发布：" + (res.title || "(短贴)") + (res.share_url ? "\n" + res.share_url : "") + (res.note ? "\n（" + res.note + "）" : ""));
+        $("in-content").value = "";
+        $("in-title").value = "";
+        // 发完立刻回头读一遍：帖子列表与统计一起拉，不串行等
+        Promise.all([loadFeeds(true), loadStats(true)]).catch(function () {});
+      } catch (e) {
+        showOut("out-post", e.message, true);
+      }
+    });
+  }
+
+  var feedsPromise = null;
+
+  function loadFeeds(force, page) {
+    if (feedsPromise) return feedsPromise;
+    var target = page || (force ? 1 : feedPage);
+    feedSkeleton();
+    feedsPromise = apiPost("feeds", { count: 10, page: target, force: !!force })
+      .then(function (res) {
+        if (res.ok === false) throw new Error(res.error || "读取失败");
+        renderFeeds(res.feeds || [], res.age, res.page, res.has_more);
+      })
+      .catch(function (e) {
+        var box = $("feed-list");
+        var html = '<div class="empty">' + esc(e.message) + "</div>";
+        box.dataset.loaded = "1";
+        box.innerHTML = html;
+        box.dataset.sig = html;
+      })
+      .then(function () { feedsPromise = null; }, function () { feedsPromise = null; });
+    return feedsPromise;
+  }
+
+  async function doAi(publish, interactive) {
+    var prompt = $("in-ai").value.trim();
+    if (!prompt) { showOut("out-ai", "先写点要求", true); return; }
+    hideOut("out-ai");
+    var btn = interactive ? $("btn-ai-interactive") : (publish ? $("btn-ai-publish") : $("btn-ai-draft"));
+    return withBtn(btn, async function () {
+      try {
+        var res = await apiPost("ai", {
+          prompt: prompt, publish: publish, interactive: interactive,
+          style: $("in-style").value.trim(),
+          channel_id: ($("sel-channel").value || "")
+        });
+        if (res.ok === false) throw new Error(res.error || "生成失败");
+        var text = "标题：" + (res.title || "") + "\n\n" + (res.content || "");
+        text += res.published ? ("\n\n已发布" + (res.share_url ? "：" + res.share_url : "") + (res.note ? "\n（" + res.note + "）" : "")) : "\n\n（草稿，还没发）";
+        showOut("out-ai", text);
+        if (res.published) Promise.all([loadFeeds(true), loadStats(true)]).catch(function () {});
+      } catch (e) {
+        showOut("out-ai", e.message, true);
+      }
+    });
+  }
+
+  async function addTask() {
+    var body = {
+      action: "add",
+      schedule: $("in-sched").value.trim(),
+      ai: $("sel-task-mode").value === "ai",
+      title: $("in-task-title").value.trim(),
+      content: $("in-task-body").value.trim()
+    };
+    if (body.ai) body.prompt = $("in-task-body").value.trim();
+    return withBtn($("btn-task-add"), async function () {
+      try {
+        var res = await apiPost("task", body);
+        if (res.ok === false) throw new Error(res.error || "添加失败");
+        showOut("out-task", "已添加任务 #" + res.id + "，下次 " + res.next_run);
+        $("in-sched").value = "";
+        $("in-task-title").value = "";
+        $("in-task-body").value = "";
+        loadStats(true);
+      } catch (e) {
+        showOut("out-task", e.message, true);
+      }
+    });
+  }
+
+  async function taskOp(action, id) {
+    try {
+      var res = await apiPost("task", { action: action, id: id });
+      if (res.ok === false) throw new Error(res.error || "操作失败");
+      loadStats(true);
+      toast(action === "delete" ? "已删除" : (res.enabled ? "已恢复" : "已暂停"));
+    } catch (e) {
+      showOut("out-task", e.message, true);
+    }
+  }
+
+  async function likeFeed(id) {
+    try {
+      var res = await apiPost("like", { feed_id: id });
+      if (res.ok === false) throw new Error(res.error || "失败");
+      toast("已点赞");
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function aiComment(id) {
+    try {
+      var res = await apiPost("ai", { feed_id: id, comment: true, prompt: "自然接一句" });
+      if (res.ok === false) throw new Error(res.error || "失败");
+      toast("AI 评论已发出");
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function checkUpdate(fromBtn) {
+    var btn = fromBtn || $("btn-cli-update");
+    if (!btn || btn.disabled) return;
+    var old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "检查中…";
+    try {
+      var res = await apiPost("update", {});
+      var st = res && res.state;
+      var msg = (res && res.message) || "";
+      if (st === "updated") {
+        toast(msg || ("更新完成 · 已升级到 v" + (res.latest || "")), "ok", 4500);
+      } else if (st === "latest") {
+        toast(msg || ("当前已是最新版本 v" + (res.current || res.latest || "")), "ok", 4000);
+      } else {
+        toast(msg || "更新失败", "err", 6000);
+      }
+      loadStats();
+    } catch (e) {
+      toast("更新失败：" + (e && e.message ? e.message : e), "err", 6000);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  async function saveAuto() {
+    hideOut("out-auto");
+    var body = {
+      auto: {
+        post_on: $("sw-auto-post").checked,
+        comment_on: $("sw-auto-comment").checked,
+        post_chance: Number($("rg-auto-post").value) || 0,
+        comment_chance: Number($("rg-auto-comment").value) || 0,
+        interval: Number($("in-auto-interval").value) || 60,
+        prompt: $("in-auto-prompt").value.trim()
+      }
+    };
+    return withBtn($("btn-auto-save"), async function () {
+      try {
+        var res = await apiPost("settings", body);
+        if (res.ok === false) throw new Error(res.error || "保存失败");
+        renderAuto(res.auto);
+        toast("已保存");
+        loadStats(true);
+      } catch (e) {
+        showOut("out-auto", e.message, true);
+      }
+    });
+  }
+
+  async function testAuto(kind) {
+    var btn = kind === "comment" ? $("btn-auto-test-comment") : $("btn-auto-test-post");
+    if (!btn || btn.disabled) return;
+    var old = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "执行中…";
+    hideOut("out-auto");
+    try {
+      var res = await apiPost("auto", { action: "test", kind: kind });
+      if (res.ok === false) throw new Error(res.error || "执行失败");
+      showOut("out-auto", kind === "comment" ? "已试评一条，去「帖子」页看结果。" : "已试发一条，去「帖子」页看结果。");
+      renderAuto(res.auto);
+      loadStats(true);
+      if (kind !== "comment") loadFeeds(true);
+    } catch (e) {
+      showOut("out-auto", e.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = old;
+    }
+  }
+
+  function bindEvents() {
+    $("btn-cli-update").addEventListener("click", function () { checkUpdate(this); });
+    $("btn-ov-update").addEventListener("click", function () { checkUpdate(this); });
+    $("btn-refresh-2").addEventListener("click", function () {
+      // 本页刷新：运行状态 + 频道版块一起重读，绕过缓存
+      Promise.all([loadStats(true), loadGuilds(true, true)]).then(function () {
+        toast("已刷新");
+      }).catch(function () {});
+    });
+    $("btn-refresh").addEventListener("click", refreshAll);
+    $("btn-info").addEventListener("click", function () {
+      toast("腾讯频道管家 v1.0.0 内测版 · 执行层 tencent-channel-cli");
+    });
+    $("tabs").addEventListener("click", function (ev) {
+      var t = ev.target.closest ? ev.target.closest(".tab") : null;
+      if (t && t.dataset.tab) switchTab(t.dataset.tab);
+    });
+    document.querySelectorAll("[data-goto]").forEach(function (el) {
+      el.addEventListener("click", function () {
+        // switchTab 里已经会按目标页自动刷新一次
+        switchTab(el.dataset.goto);
+      });
+    });
+    $("btn-login-start").addEventListener("click", function () { loginStart(false); });
+    $("btn-login-again").addEventListener("click", function () { loginStart(true); });
+    $("btn-guilds").addEventListener("click", function () {
+      loadGuilds(false, true).then(function () { toast("已刷新"); });
+    });
+    $("sel-guild").addEventListener("change", loadChannels);
+    $("btn-channels").addEventListener("click", loadChannels);
+    $("btn-bind").addEventListener("click", bindDefault);
+    $("btn-post").addEventListener("click", doPost);
+    $("btn-feeds").addEventListener("click", function () { loadFeeds(true, 1); });
+    $("btn-feeds-next").addEventListener("click", function () { loadFeeds(false, feedPage + 1); });
+    $("btn-feeds-prev").addEventListener("click", function () { loadFeeds(false, Math.max(1, feedPage - 1)); });
+    $("btn-ai-draft").addEventListener("click", function () { doAi(false, false); });
+    $("btn-ai-publish").addEventListener("click", function () { doAi(true, false); });
+    $("btn-ai-interactive").addEventListener("click", function () { doAi(true, true); });
+    $("btn-task-add").addEventListener("click", addTask);
+    $("rg-auto-post").addEventListener("input", function () {
+      $("lb-auto-post").textContent = pctText(this.value);
+      paintRange(this);
+    });
+    $("rg-auto-comment").addEventListener("input", function () {
+      $("lb-auto-comment").textContent = pctText(this.value);
+      paintRange(this);
+    });
+    $("btn-auto-save").addEventListener("click", saveAuto);
+    $("btn-auto-test-post").addEventListener("click", function () { testAuto("post"); });
+    $("btn-auto-test-comment").addEventListener("click", function () { testAuto("comment"); });
+    $("btn-record-clear").addEventListener("click", function () {
+      withBtn($("btn-record-clear"), async function () {
+        try {
+          await apiPost("record", { action: "clear" });
+          loadStats(true);
+          toast("记录已清空");
+        } catch (e) { toast(e.message, true); }
+      });
+    });
+    $("task-list").addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (t.dataset && t.dataset.taskToggle) taskOp("toggle", t.dataset.taskToggle);
+      if (t.dataset && t.dataset.taskDel) taskOp("delete", t.dataset.taskDel);
+    });
+    $("feed-list").addEventListener("click", function (ev) {
+      var t = ev.target;
+      if (t.dataset && t.dataset.feedLike) likeFeed(t.dataset.feedLike);
+      if (t.dataset && t.dataset.feedCmt) aiComment(t.dataset.feedCmt);
+      if (t.dataset && t.dataset.feedCopy) copyText(t.dataset.feedCopy);
+    });
+    // 页面切到后台时暂停登录轮询，回来再接着查（省电、少打接口）
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) stopAutoPoll();
+      else if (loginPending && !pollTimer) startAutoPoll(true);
+    });
+    // 窗口重新获得焦点时，顺手把停更超过 1 分钟的状态补一次
+    window.addEventListener("focus", function () {
+      if (state && !isFresh("stats", 60000)) loadStats();
+    });
+  }
+
+  function onContext(ctx) {
+    if (ctx && typeof ctx.isDark === "boolean") applyTheme(ctx.isDark);
+    skeletonOn();
+    feedSkeleton();
+    loadStats().then(function () {
+      if (!state || !state.logged_in) return;
+      // 登录态已知，频道和帖子并行拉，别串着等
+      return Promise.all([loadGuilds(true, false), loadFeeds(false)]);
+    }).catch(function () {});
+  }
+
+  bindEvents();
+  var b = bridge();
+  if (b && typeof b.onContext === "function") b.onContext(onContext);
+  else { onContext({}); }
+})();
+</script>
+</body>
+</html>

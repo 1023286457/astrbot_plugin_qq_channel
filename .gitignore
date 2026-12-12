@@ -1,0 +1,20 @@
+__pycache__/
+*.py[cod]
+*.so
+
+# 运行数据与登录凭证
+data/
+login/
+*.log
+.env
+.github_token
+
+# 本地测试
+tests_local/
+.pytest_cache/
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

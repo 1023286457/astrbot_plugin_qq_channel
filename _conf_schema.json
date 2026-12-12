@@ -1,0 +1,128 @@
+{
+  "cli_path": {
+    "description": "CLI 路径（可留空）",
+    "type": "string",
+    "hint": "tencent-channel-cli 可执行文件的完整路径。留空时插件会自动去常见安装目录和 PATH 里找。Windows 一般形如 C:\\Users\\你的用户名\\qqcli\\node_modules\\tencent-channel-cli-win32-x64\\bin\\tencent-channel-cli.exe",
+    "default": ""
+  },
+  "default_guild": {
+    "description": "默认频道 ID",
+    "type": "string",
+    "hint": "发帖的目标腾讯频道 ID。留空就先用指令「频道列表」看，再「频道绑定 <频道ID> <版块ID>」写入",
+    "default": ""
+  },
+  "default_channel": {
+    "description": "默认版块 ID",
+    "type": "string",
+    "hint": "频道里的版块（子频道）ID，发帖落在这里。绑定频道时不填版块会自动取第一个",
+    "default": ""
+  },
+  "ai_style": {
+    "description": "AI 调性",
+    "type": "text",
+    "hint": "给模型的一句话风格要求，例如「轻松、二次元、多用 emoji」。留空就用默认的社区语气",
+    "default": ""
+  },
+  "ai_comment_prompt": {
+    "description": "AI 评论提示词（可留空）",
+    "type": "text",
+    "hint": "留空时 AI 评论沿用 AstrBot 里你配置的人格，插件只在对话里补一句「只回一行评论、不要 JSON」的格式要求；想彻底换一套角色才填这里，填了会覆盖人格设定",
+    "default": ""
+  },
+  "enable_llm_tools": {
+    "description": "启用 LLM 工具",
+    "type": "bool",
+    "hint": "开启后机器人 AI 能自己调用频道能力（查频道、读帖子、发帖、评论、点赞、删帖）。在聊天里说「帮我发个帖子说周六有活动」就会自己去发；关掉则 AI 完全不碰频道，只能用固定指令",
+    "default": true
+  },
+  "llm_tools_admin_only": {
+    "description": "AI 写操作仅管理员",
+    "type": "bool",
+    "hint": "开启时只有管理员能让 AI 发帖、评论、点赞、删帖、改绑定，普通成员只能用 AI 查频道和帖子；关掉则所有人和 AI 说话都能触发发帖（容易被刷，慎用）",
+    "default": true
+  },
+  "extra_admins": {
+    "description": "额外管理员",
+    "type": "list",
+    "hint": "填 QQ 号、UID 或会话 UMO，一行一个。列表里的人可以用绑定、删帖、禁言、踢人、定时等管理指令；AstrBot 自身判定的管理员同样放行",
+    "default": []
+  },
+  "commands_admin_only": {
+    "description": "发帖指令仅管理员",
+    "type": "bool",
+    "hint": "开启后发帖、评论、点赞、AI 写帖、定时开关都只给管理员用，普通成员只能用看不改的指令（帮助、状态、列表、帖子、详情）。默认关闭，和原来一样所有人可发帖",
+    "default": false
+  },
+  "commands_open_danger": {
+    "description": "危险指令对所有人开放",
+    "type": "bool",
+    "hint": "危险指令指删帖、禁言、解禁、踢人、改发帖位置、加定时任务。默认只给管理员；没有可信成员时不要打开，误删帖子和误踢人无法撤销",
+    "default": false
+  },
+  "commands_whitelist": {
+    "description": "可用会话白名单",
+    "type": "list",
+    "hint": "留空表示所有会话都能用这些指令。填了就只在这些会话里响应，一行一个，可以填群号、频道 ID 或会话 UMO（形如 qq_official:GroupMessage:123456）。不在名单里的群发指令不会有任何反应",
+    "default": []
+  },
+  "timeout": {
+    "description": "CLI 超时（秒）",
+    "type": "int",
+    "hint": "单次调用 CLI 最长等多久，超时会中止子进程并报错。网络慢可以调到 120",
+    "default": 60
+  },
+  "cache_ttl": {
+    "description": "频道/版块缓存（秒）",
+    "type": "int",
+    "hint": "频道与版块列表缓存多久。官方 CLI 每次调用都要起一个 Node 进程（频道列表约 3 秒），缓存后第二次打开面板基本秒开；默认 600 秒，想每次都要最新就改成 0 附近的小值（最低 30）",
+    "default": 600
+  },
+  "check_interval": {
+    "description": "定时检查间隔（秒）",
+    "type": "int",
+    "hint": "调度器多久扫一次任务，越小越准点，默认 30 秒。不建议低于 10 秒",
+    "default": 30
+  },
+  "record_keep": {
+    "description": "操作记录保留条数",
+    "type": "int",
+    "hint": "发帖、删帖、禁言等操作记录最多留多少条，默认 60",
+    "default": 60
+  },
+  "auto_post_enabled": {
+    "description": "AI 自动发帖",
+    "type": "bool",
+    "hint": "开启后每隔一段时间掷一次概率，命中就让 AI 按频道调性写一条帖子发布。默认关闭；面板「配置」页也能直接开关",
+    "default": false
+  },
+  "auto_post_chance": {
+    "description": "AI 自动发帖概率（%）",
+    "type": "int",
+    "hint": "每次判定命中后才会发帖，0 表示永不发，100 表示每次都发。默认 30",
+    "default": 30
+  },
+  "auto_comment_enabled": {
+    "description": "AI 自动评论",
+    "type": "bool",
+    "hint": "开启后每隔一段时间掷一次概率，命中就让 AI 在频道里挑一条还没评论过的帖子留一句话（跳过自己发的帖子）。默认关闭",
+    "default": false
+  },
+  "auto_comment_chance": {
+    "description": "AI 自动评论概率（%）",
+    "type": "int",
+    "hint": "每次判定命中后才会评论，0 表示永不评论，100 表示每次都评论。默认 30",
+    "default": 30
+  },
+  "auto_interval": {
+    "description": "自动发送判定间隔（分钟）",
+    "type": "int",
+    "hint": "多久掷一次概率，范围 5~1440 分钟，默认 60。开得太小、概率又高会刷屏，注意平台限流（retCode 153）",
+    "default": 60
+  },
+  "auto_post_prompt": {
+    "description": "自动发帖主题（可留空）",
+    "type": "text",
+    "hint": "留空时 AI 按当天日期写一条带提问的互动帖；填了就按这个主题写，例如「每周三的游戏闲聊」",
+    "default": ""
+  }
+}
