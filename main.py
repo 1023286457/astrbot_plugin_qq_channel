@@ -5,7 +5,7 @@ tencent-channel-community 自带的命令行工具）：
 机器人发指令 → 插件拼 CLI 命令 → CLI 用你扫码授权的账号身份去发帖、评论、
 点赞、禁言、踢人，并支持定时发帖与 AI 写帖。
 
-版本状态：1.0.2 内测版。命令与返回字段仍在跟随官方 CLI 微调，
+版本状态：1.0.3 公测版。命令与返回字段仍在跟随官方 CLI 微调，
 遇到问题请把报错原文贴到反馈群。
 """
 
@@ -67,7 +67,7 @@ except ImportError:  # pragma: no cover - 兼容单文件加载
     )
 
 PLUGIN_NAME = "astrbot_plugin_qq_channel"
-VERSION = "1.0.2"
+VERSION = "1.0.3"
 
 # 帖子变化快，单独给一个短缓存；频道与版块沿用 cache_ttl
 FEEDS_TTL = 60
@@ -573,6 +573,8 @@ class QQChannelPlugin(Star):
         st.setdefault("channel_id", str(self._opt("default_channel", "") or ""))
         st.setdefault("guild_name", "")
         st.setdefault("channel_name", "")
+        if not isinstance(st.get("targets"), list):
+            st["targets"] = []
         return st
 
     def _record(self, kind: str, title: str, ok: bool, message: str = "") -> None:
@@ -871,6 +873,125 @@ class QQChannelPlugin(Star):
             raise CLIError("还没绑定频道：发「频道绑定 <频道ID> <版块ID>」，或在面板里选")
         return guild_id, channel_id
 
+    # ---------------- 发帖位置（可多选）----------------
+    @staticmethod
+    def _clean_targets(raw: Any) -> list[dict]:
+        """整理发帖位置列表：去空、去重，顺便把字段名统一。"""
+        out: list[dict] = []
+        seen: set[tuple[str, str]] = set()
+        if not isinstance(raw, list):
+            return out
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            gid = str(item.get("guild_id") or "").strip()
+            cid = str(item.get("channel_id") or "").strip()
+            if not gid:
+                continue
+            key = (gid, cid)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append(
+                {
+                    "guild_id": gid,
+                    "channel_id": cid,
+                    "guild_name": str(item.get("guild_name") or "").strip(),
+                    "channel_name": str(item.get("channel_name") or "").strip(),
+                }
+            )
+        return out
+
+    @staticmethod
+    def _target_label(item: dict) -> str:
+        guild = str(item.get("guild_name") or item.get("guild_id") or "-")
+        channel = str(item.get("channel_name") or item.get("channel_id") or "")
+        return f"{guild} / {channel}" if channel else guild
+
+    def _set_targets(self, targets: Any, save: bool = True) -> list[dict]:
+        """保存发帖位置列表；第一条同步为主频道（帖子列表、评论等仍读它）。"""
+        st = self._settings()
+        clean = self._clean_targets(targets)
+        st["targets"] = clean
+        if clean:
+            first = clean[0]
+            st["guild_id"] = first["guild_id"]
+            st["channel_id"] = first["channel_id"]
+            st["guild_name"] = first["guild_name"]
+            st["channel_name"] = first["channel_name"]
+        else:
+            st["guild_id"] = ""
+            st["channel_id"] = ""
+            st["guild_name"] = ""
+            st["channel_name"] = ""
+        if save:
+            self._save()
+        return clean
+
+    def _targets(self) -> list[dict]:
+        """当前选中的全部发帖位置；兼容只有 guild_id/channel_id 的旧数据。"""
+        st = self._settings()
+        raw = st.get("targets") if isinstance(st.get("targets"), list) else []
+        targets = self._clean_targets(raw)
+        primary = {
+            "guild_id": str(st.get("guild_id") or "").strip(),
+            "channel_id": str(st.get("channel_id") or "").strip(),
+            "guild_name": str(st.get("guild_name") or "").strip(),
+            "channel_name": str(st.get("channel_name") or "").strip(),
+        }
+        if not targets:
+            if primary["guild_id"]:
+                targets = [primary]
+                st["targets"] = [dict(primary)]
+            return targets
+        first = targets[0]
+        # 主频道被旧逻辑直接改过（例如命令行绑定、旧插件代码）：以主频道为准回到单目标
+        if primary["guild_id"] != first["guild_id"] or primary["channel_id"] != first["channel_id"]:
+            targets = [primary] if primary["guild_id"] else []
+            st["targets"] = [dict(t) for t in targets]
+            return targets
+        if primary["guild_name"] and not first.get("guild_name"):
+            first["guild_name"] = primary["guild_name"]
+        if primary["channel_name"] and not first.get("channel_name"):
+            first["channel_name"] = primary["channel_name"]
+        return targets
+
+    def _apply_fix(self, target: dict | None, old_channel: str, new_channel: str, new_name: str) -> None:
+        """版块被自动纠正后写回：指定了 target 就改那一条，否则改主位置。"""
+        st = self._settings()
+        new_name = new_name or "全部"
+        targets = self._targets()
+        if isinstance(target, dict):
+            gid = str(target.get("guild_id") or "").strip()
+            old_cid = str(old_channel or "").strip()
+            hit = None
+            for item in targets:
+                if item["guild_id"] == gid and item["channel_id"] == old_cid:
+                    hit = item
+                    break
+            if hit is None:
+                for item in targets:
+                    if item["guild_id"] == gid and item["channel_id"] == str(target.get("channel_id") or ""):
+                        hit = item
+                        break
+            if hit is not None:
+                hit["channel_id"] = new_channel
+                hit["channel_name"] = new_name
+                self._set_targets(targets)
+            else:
+                self._save()
+            target["channel_id"] = new_channel
+            target["channel_name"] = new_name
+            return
+        if targets:
+            targets[0]["channel_id"] = new_channel
+            targets[0]["channel_name"] = new_name
+            self._set_targets(targets)
+        else:
+            st["channel_id"] = new_channel
+            st["channel_name"] = new_name
+            self._save()
+
     # ---------------- 发帖 ----------------
     @staticmethod
     def _feed_channel(channels: list[dict]) -> tuple[str, str]:
@@ -896,6 +1017,7 @@ class QQChannelPlugin(Star):
     ) -> dict:
         self._publish_note = ""
         st = self._settings()
+        target = getattr(self, "_publish_target", None)
         guild = guild_id or str(st.get("guild_id") or "").strip()
         channel = channel_id or str(st.get("channel_id") or "").strip()
         if not guild:
@@ -917,10 +1039,8 @@ class QQChannelPlugin(Star):
             feed_id, feed_name = self._feed_channel(channels)
             if feed_id:
                 bad = channel
+                self._apply_fix(target, bad, feed_id, feed_name or "全部")
                 channel = feed_id
-                st["channel_id"] = feed_id
-                st["channel_name"] = feed_name or "全部"
-                self._save()
                 self._publish_note = (
                     f"原版块 {bad} 不在这个频道里，已自动改用「{feed_name or '全部'}」"
                     if bad
@@ -975,9 +1095,7 @@ class QQChannelPlugin(Star):
                     if e2.ret_code not in (10046,) and "版块不存在" not in str(e2):
                         raise
                     continue
-                st["channel_id"] = cid
-                st["channel_name"] = name or "全部"
-                self._save()
+                self._apply_fix(target, channel, cid, name or "全部")
                 self._publish_note = (
                     f"原版块不能发帖（10046），已自动改用「{name or '全部'}」版块发出，绑定也换过去了"
                 )
@@ -987,6 +1105,48 @@ class QQChannelPlugin(Star):
                 "这个频道里没有能发帖的版块（官方错误码 10046）。发「频道列表」看看有哪些版块，"
                 "再用「频道绑定 <频道ID> <版块ID>」换一个"
             ) from last
+
+    async def _publish_many(
+        self, title: str, content: str, targets: Any = None
+    ) -> list[dict]:
+        """向一个或多个发帖位置发布；一个失败不影响其它位置，返回每个位置的结果。"""
+        items = self._clean_targets(targets) if targets else self._targets()
+        if not items:
+            raise CLIError("还没绑定频道和版块，先在面板「频道与版块」里选，或发「频道绑定 <频道ID> <版块ID>」")
+        results: list[dict] = []
+        for item in items:
+            label = self._target_label(item)
+            self._publish_target = item
+            try:
+                res = await self._publish(
+                    title,
+                    content,
+                    guild_id=str(item.get("guild_id") or ""),
+                    channel_id=str(item.get("channel_id") or ""),
+                )
+                results.append(
+                    {
+                        "ok": True,
+                        "label": label,
+                        "guild_id": item.get("guild_id") or "",
+                        "channel_id": item.get("channel_id") or "",
+                        "share_url": extract_share_url(res),
+                        "note": self._publish_note,
+                    }
+                )
+            except CLIError as e:
+                results.append(
+                    {
+                        "ok": False,
+                        "label": label,
+                        "guild_id": item.get("guild_id") or "",
+                        "channel_id": item.get("channel_id") or "",
+                        "error": str(e),
+                    }
+                )
+            finally:
+                self._publish_target = None
+        return results
 
     async def _channel_of(self, guild: str, channel: str) -> tuple[bool, list[dict]]:
         """确认版块是否属于该频道；查询失败时按「属于」处理，交给发帖时的错误兜底。"""
@@ -1217,10 +1377,39 @@ class QQChannelPlugin(Star):
         else:
             title = str(task.get("title") or "")
             content = str(task.get("content") or "")
-        result = await self._publish(title, content, str(task.get("guild_id") or ""))
-        url = extract_share_url(result)
-        self._record("定时", title, True, url or "已发布")
-        logger.info(f"[qq_channel] 定时任务 #{task.get('id')} 已发帖：{title}")
+        targets = self._task_targets(task)
+        results = await self._publish_many(title, content, targets)
+        ok_rows = [r for r in results if r.get("ok")]
+        bad_rows = [r for r in results if not r.get("ok")]
+        parts = []
+        for row in ok_rows:
+            parts.append(f"{row.get('label')}：{row.get('share_url') or '已发布'}")
+        for row in bad_rows:
+            parts.append(f"{row.get('label')}：失败（{row.get('error') or '未知原因'}）")
+        self._record("定时", title, not bad_rows, _truncate("；".join(parts), 200) or "已发布")
+        logger.info(
+            f"[qq_channel] 定时任务 #{task.get('id')} 已发帖：{title}（成功 {len(ok_rows)}/{len(results)}）"
+        )
+
+    def _task_targets(self, task: dict) -> list[dict]:
+        """任务要发到的位置：新任务存 targets 列表；旧任务只有 guild_id，按单目标处理。"""
+        items = self._clean_targets(task.get("targets")) if isinstance(task.get("targets"), list) else []
+        if items:
+            return items
+        gid = str(task.get("guild_id") or "").strip()
+        if gid:
+            return [
+                {
+                    "guild_id": gid,
+                    "channel_id": str(task.get("channel_id") or "").strip(),
+                    "guild_name": str(task.get("guild_name") or "").strip(),
+                    "channel_name": str(task.get("channel_name") or "").strip(),
+                }
+            ]
+        return self._targets()
+
+    def _task_labels(self, task: dict) -> list[str]:
+        return [self._target_label(item) for item in self._task_targets(task)]
 
     def _new_task_id(self) -> str:
         self.data["seq"] = int(self.data.get("seq") or 0) + 1
@@ -1365,11 +1554,20 @@ class QQChannelPlugin(Star):
             title, content = await self._ai_post(prompt)
         else:
             title, content = await self._ai_interactive(f"{datetime.now():%m月%d日} 的社区日常")
-        result = await self._publish(title, content)
-        url = extract_share_url(result)
+        results = await self._publish_many(title, content)
+        ok_rows = [r for r in results if r.get("ok")]
+        if not ok_rows:
+            first = next((r.get("error") for r in results if r.get("error")), "发帖失败")
+            raise RuntimeError(str(first))
+        detail = "；".join(
+            f"{r.get('label')}：{r.get('share_url') or ('已发布' if r.get('ok') else '失败')}"
+            for r in results
+        )
         self._auto_hit("post")
-        self._record("自动发帖", title, True, url or "已发布")
-        logger.info(f"[qq_channel] 自动发帖命中概率，已发布：{title}")
+        self._record("自动发帖", title, len(ok_rows) == len(results), _truncate(detail, 200))
+        logger.info(
+            f"[qq_channel] 自动发帖命中概率，已发布：{title}（成功 {len(ok_rows)}/{len(results)}）"
+        )
 
     async def _auto_comment_once(self) -> None:
         await self._ensure_login()
@@ -1815,14 +2013,14 @@ class QQChannelPlugin(Star):
             return "正文是空的，没法发帖"
         try:
             await self._ensure_login()
-            result = await self._publish(str(title or ""), str(content))
-            url = extract_share_url(result)
-            self._llm_record("发帖", str(title or content)[:20], True, url or "已发布")
-            text = f"已发帖：{title or '(短贴)'}"
-            if url:
-                text += f"\n{url}"
-            if self._publish_note:
-                text += f"\n（{self._publish_note}）"
+            results = await self._publish_many(str(title or ""), str(content))
+            ok_rows = [r for r in results if r.get("ok")]
+            detail = "；".join(
+                f"{r.get('label')}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+                for r in results
+            )
+            self._llm_record("发帖", str(title or content)[:20], bool(ok_rows), _truncate(detail, 200) or "已发布")
+            text = self._publish_reply(f"已发帖：{title or '(短贴)'}", results)
             return text
         except CLIError as e:
             return f"发帖失败：{e}"
@@ -1848,15 +2046,14 @@ class QQChannelPlugin(Star):
                 title, content = await self._ai_interactive(str(topic))
             else:
                 title, content = await self._ai_post(str(topic))
-            result = await self._publish(title, content)
-            url = extract_share_url(result)
-            self._llm_record("AI", title, True, url or "已发布")
-            text = f"AI 写好并发出了：{title}"
-            if url:
-                text += f"\n{url}"
-            if self._publish_note:
-                text += f"\n（{self._publish_note}）"
-            return text
+            results = await self._publish_many(title, content)
+            ok_rows = [r for r in results if r.get("ok")]
+            detail = "；".join(
+                f"{r.get('label')}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+                for r in results
+            )
+            self._llm_record("AI", title, bool(ok_rows), _truncate(detail, 200) or "已发布")
+            return self._publish_reply(f"AI 写好并发出了：{title}", results)
         except CLIError as e:
             return f"发帖失败：{e}"
         except Exception as e:  # noqa: BLE001
@@ -2236,11 +2433,19 @@ class QQChannelPlugin(Star):
         except CLIError as e:
             lines.append(f"登录状态读取失败：{e}")
         lines.append(f"登录：{'已登录' if logged else '未登录（发「频道登录」）'}")
-        if st.get("guild_id"):
+        targets = self._targets()
+        if targets:
+            first = targets[0]
             lines.append(
-                f"绑定：{st.get('guild_name') or '-'} / {st.get('channel_name') or '-'}"
+                f"绑定：{first.get('guild_name') or '-'} / {first.get('channel_name') or '-'}"
             )
-            lines.append(f"  频道 {st.get('guild_id')} · 版块 {st.get('channel_id') or '-'}")
+            lines.append(f"  频道 {first.get('guild_id')} · 版块 {first.get('channel_id') or '-'}")
+            if len(targets) > 1:
+                lines.append(f"发帖位置：共 {len(targets)} 个")
+                for item in targets[1:6]:
+                    lines.append(f"  · {self._target_label(item)}")
+                if len(targets) > 6:
+                    lines.append(f"  …… 还有 {len(targets) - 6} 个")
         else:
             lines.append("绑定：未绑定（发「频道列表」再「频道绑定」）")
         self._tasks_sync()
@@ -2322,11 +2527,16 @@ class QQChannelPlugin(Star):
             if cid == channel_id:
                 channel_name = str(_pick(chan, "channel_name", "name", "channelName", default=""))
                 break
-        st["guild_id"] = guild_id
-        st["channel_id"] = channel_id
-        st["guild_name"] = guild_name
-        st["channel_name"] = channel_name
-        self._save()
+        self._set_targets(
+            [
+                {
+                    "guild_id": guild_id,
+                    "channel_id": channel_id,
+                    "guild_name": guild_name,
+                    "channel_name": channel_name,
+                }
+            ]
+        )
         tip = ""
         feed_id, feed_name = self._feed_channel(channels)
         if channel_name.startswith("空间") or (channel_name and not feed_name):
@@ -2336,6 +2546,31 @@ class QQChannelPlugin(Star):
             f"频道 {guild_id} · 版块 {channel_id}{tip}"
         )
 
+    @staticmethod
+    def _publish_reply(head: str, results: list[dict]) -> str:
+        """把多位置发布结果拼成一句回复：一个位置保持原文案，多个位置逐条列出。"""
+        if len(results) == 1:
+            row = results[0]
+            if row.get("ok"):
+                text = head
+                if row.get("share_url"):
+                    text += f"\n{row['share_url']}"
+                if row.get("note"):
+                    text += f"\n（{row['note']}）"
+                return text
+            return f"发布失败：{row.get('error') or '未知错误'}"
+        ok = [r for r in results if r.get("ok")]
+        bad = [r for r in results if not r.get("ok")]
+        lines = [f"{head}（发到 {len(ok)}/{len(results)} 个位置）"]
+        for row in ok:
+            line = f"· {row.get('label')}：{row.get('share_url') or '已发布'}"
+            if row.get("note"):
+                line += f"（{row['note']}）"
+            lines.append(line)
+        for row in bad:
+            lines.append(f"· {row.get('label')}：失败 - {row.get('error')}")
+        return "\n".join(lines)
+
     async def _cmd_post(self, event: AstrMessageEvent, rest: str) -> str:
         if not rest.strip():
             return "用法：频道发帖 标题|正文（只用竖线；不写标题就直接是短贴）"
@@ -2344,15 +2579,14 @@ class QQChannelPlugin(Star):
         else:
             title, content = "", rest
         await self._ensure_login()
-        result = await self._publish(title, content)
-        url = extract_share_url(result)
-        self._record("发帖", title or content[:20], True, url or "已发布")
-        head = f"已发帖：{title or '(短贴)'}"
-        if url:
-            head = f"{head}\n{url}"
-        if self._publish_note:
-            head = f"{head}\n（{self._publish_note}）"
-        return head
+        results = await self._publish_many(title, content)
+        if len(results) == 1 and not results[0].get("ok"):
+            raise CLIError(str(results[0].get("error") or "发帖失败"))
+        self._record("发帖", title or content[:20], any(r.get("ok") for r in results),
+                     _truncate("；".join(
+                         f"{r.get('label')}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+                         for r in results), 200))
+        return self._publish_reply(f"已发帖：{title or '(短贴)'}", results)
 
     async def _cmd_feeds(self, rest: str = "", event: AstrMessageEvent | None = None) -> str:
         await self._ensure_login()
@@ -2467,15 +2701,14 @@ class QQChannelPlugin(Star):
         if not publish:
             return f"AI 草稿：\n标题：{title}\n\n{content}\n\n确认后发「频道AI」重写并发布"
         await self._ensure_login()
-        result = await self._publish(title, content)
-        url = extract_share_url(result)
-        self._record("AI", title, True, url or "已发布")
-        head = f"AI 已写好并发出：{title}"
-        if url:
-            head = f"{head}\n{url}"
-        if self._publish_note:
-            head = f"{head}\n（{self._publish_note}）"
-        return head
+        results = await self._publish_many(title, content)
+        if len(results) == 1 and not results[0].get("ok"):
+            raise CLIError(str(results[0].get("error") or "发帖失败"))
+        self._record("AI", title, any(r.get("ok") for r in results),
+                     _truncate("；".join(
+                         f"{r.get('label')}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+                         for r in results), 200))
+        return self._publish_reply(f"AI 已写好并发出：{title}", results)
 
     async def _cmd_ai_comment(self, event: AstrMessageEvent, rest: str) -> str:
         parts = rest.strip().split(None, 1)
@@ -2498,15 +2731,15 @@ class QQChannelPlugin(Star):
             return "用法：频道互动 <主题>，例如：频道互动 周末都在玩什么"
         title, content = await self._ai_interactive(rest.strip())
         await self._ensure_login()
-        result = await self._publish(title, content)
-        url = extract_share_url(result)
-        self._record("互动", title, True, url or "已发布")
-        head = f"互动帖已发出：{title}"
-        if url:
-            head = f"{head}\n{url}"
-        if self._publish_note:
-            head = f"{head}\n（{self._publish_note}）"
-        return head
+        results = await self._publish_many(title, content)
+        if len(results) == 1 and not results[0].get("ok"):
+            raise CLIError(str(results[0].get("error") or "发帖失败"))
+        detail = "；".join(
+            f"{r.get('label')}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+            for r in results
+        )
+        self._record("互动", title, any(r.get("ok") for r in results), _truncate(detail, 200))
+        return self._publish_reply(f"互动帖已发出：{title}", results)
 
     async def _resolve_tiny_id(self, guild_id: str, token: str) -> str:
         if token.isdigit() and len(token) > 10:
@@ -2692,6 +2925,7 @@ class QQChannelPlugin(Star):
             "channel_name": st.get("channel_name") or "",
             "ai_style": st.get("ai_style") or "",
             "timeout": int(st.get("timeout") or 60),
+            "targets": self._targets(),
         }
 
     async def api_auto(self, **_: Any) -> dict:
@@ -2783,6 +3017,7 @@ class QQChannelPlugin(Star):
                     "ai": bool(t.get("ai")),
                     "runs": t.get("runs") or 0,
                     "next_run": _fmt_ts(t.get("next_run")),
+                    "targets": self._task_labels(t),
                 }
                 for t in tasks[:20]
             ],
@@ -2934,13 +3169,26 @@ class QQChannelPlugin(Star):
         ids = [str(_pick(c, "channel_id", "channelId", "id", default="")) for c in channels]
         if selected:
             if not str(st.get("guild_id") or ""):
-                st["guild_id"] = selected
-                st["guild_name"] = str(_pick(guilds[0], "name", "guild_name", default="")) if guilds else ""
-                self._save()
-            if feed_id and str(st.get("guild_id") or "") == selected and str(st.get("channel_id") or "") not in ids:
-                st["channel_id"] = feed_id
-                st["channel_name"] = feed_name or "全部"
-                self._save()
+                guild_name = ""
+                for g in guilds or []:
+                    if str(_pick(g, "guild_id", "id", default="")) == selected:
+                        guild_name = str(_pick(g, "name", "guild_name", default=""))
+                        break
+                if not guild_name and guilds:
+                    guild_name = str(_pick(guilds[0], "name", "guild_name", default=""))
+                self._set_targets(
+                    [
+                        {
+                            "guild_id": selected,
+                            "channel_id": feed_id or "",
+                            "guild_name": guild_name,
+                            "channel_name": (feed_name or "全部") if feed_id else "",
+                        }
+                    ]
+                )
+            elif str(st.get("guild_id") or "") == selected and feed_id and str(st.get("channel_id") or "") not in ids:
+                # 只修「主位置」；多选里的其它位置交给发帖时的自动纠正
+                self._apply_fix(None, str(st.get("channel_id") or ""), feed_id, feed_name or "全部")
         return {
             "ok": True,
             "guilds": [
@@ -2953,6 +3201,7 @@ class QQChannelPlugin(Star):
             ],
             "selected": selected,
             "feed_channel": {"id": feed_id, "name": feed_name},
+            "targets": self._targets(),
             "channels": [
                 {
                     "id": str(_pick(c, "channel_id", "channelId", "id", default="")),
@@ -2969,22 +3218,52 @@ class QQChannelPlugin(Star):
         content = str(body.get("content") or "").strip()
         if not content:
             return {"ok": False, "error": "正文不能为空"}
+        guild_id = str(body.get("guild_id") or "").strip()
+        channel_id = str(body.get("channel_id") or "").strip()
         try:
             await self._ensure_login()
-            result = await self._publish(
-                title,
-                content,
-                guild_id=str(body.get("guild_id") or "").strip(),
-                channel_id=str(body.get("channel_id") or "").strip(),
-            )
+            if guild_id or channel_id:
+                result = await self._publish(
+                    title, content, guild_id=guild_id, channel_id=channel_id
+                )
+                results = [
+                    {
+                        "ok": True,
+                        "label": "",
+                        "guild_id": guild_id,
+                        "channel_id": channel_id,
+                        "share_url": extract_share_url(result),
+                        "note": self._publish_note,
+                    }
+                ]
+            else:
+                results = await self._publish_many(title, content)
         except CLIError as e:
             self._last_error = str(e)
             msg = self._cli_error_text(e)
             self._record("发帖", title or content[:20], False, msg)
             return {"ok": False, "error": msg}
-        url = extract_share_url(result)
-        self._record("发帖", title or content[:20], True, url or "已发布")
-        return {"ok": True, "title": title, "share_url": url, "note": self._publish_note}
+        ok_rows = [r for r in results if r.get("ok")]
+        bad_rows = [r for r in results if not r.get("ok")]
+        first_ok = ok_rows[0] if ok_rows else {}
+        detail = "；".join(
+            f"{r.get('label') or '默认位置'}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+            for r in results
+        )
+        self._record("发帖", title or content[:20], bool(ok_rows), _truncate(detail, 200))
+        payload = {
+            "ok": bool(ok_rows),
+            "title": title,
+            "share_url": first_ok.get("share_url") or "",
+            "note": first_ok.get("note") or "",
+            "results": results,
+            "targets": [self._target_label(t) for t in self._targets()],
+        }
+        if not ok_rows:
+            payload["error"] = "；".join(
+                f"{r.get('label') or '默认位置'}：{r.get('error') or '发帖失败'}" for r in bad_rows
+            ) or "发帖失败"
+        return payload
 
     async def api_ai(self, **_: Any) -> dict:
         body = await self._body()
@@ -3020,27 +3299,51 @@ class QQChannelPlugin(Star):
             return {"ok": False, "error": f"AI 生成失败：{e}"}
         if not body.get("publish"):
             return {"ok": True, "title": title, "content": content, "published": False}
+        guild_id = str(body.get("guild_id") or "").strip()
+        channel_id = str(body.get("channel_id") or "").strip()
         try:
             await self._ensure_login()
-            result = await self._publish(
-                title,
-                content,
-                guild_id=str(body.get("guild_id") or "").strip(),
-                channel_id=str(body.get("channel_id") or "").strip(),
-            )
+            if guild_id or channel_id:
+                result = await self._publish(
+                    title, content, guild_id=guild_id, channel_id=channel_id
+                )
+                results = [
+                    {
+                        "ok": True,
+                        "label": "",
+                        "guild_id": guild_id,
+                        "channel_id": channel_id,
+                        "share_url": extract_share_url(result),
+                        "note": self._publish_note,
+                    }
+                ]
+            else:
+                results = await self._publish_many(title, content)
         except CLIError as e:
             self._last_error = str(e)
             return {"ok": False, "error": self._cli_error_text(e), "title": title, "content": content}
-        url = extract_share_url(result)
-        self._record("AI", title, True, url or "已发布")
-        return {
-            "ok": True,
+        ok_rows = [r for r in results if r.get("ok")]
+        bad_rows = [r for r in results if not r.get("ok")]
+        first_ok = ok_rows[0] if ok_rows else {}
+        detail = "；".join(
+            f"{r.get('label') or '默认位置'}：{r.get('share_url') or ('已发布' if r.get('ok') else r.get('error'))}"
+            for r in results
+        )
+        self._record("AI", title, bool(ok_rows), _truncate(detail, 200))
+        payload = {
+            "ok": bool(ok_rows),
             "title": title,
             "content": content,
-            "published": True,
-            "share_url": url,
-            "note": self._publish_note,
+            "published": bool(ok_rows),
+            "share_url": first_ok.get("share_url") or "",
+            "note": first_ok.get("note") or "",
+            "results": results,
         }
+        if not ok_rows:
+            payload["error"] = "；".join(
+                f"{r.get('label') or '默认位置'}：{r.get('error') or '发帖失败'}" for r in bad_rows
+            ) or "发帖失败"
+        return payload
 
     async def api_feeds(self, **_: Any) -> dict:
         body = await self._body()
@@ -3106,11 +3409,18 @@ class QQChannelPlugin(Star):
             if not title:
                 title = split_post(content)[0]
         new_id = self._new_task_id()
+        if isinstance(body.get("targets"), list):
+            task_targets = self._clean_targets(body["targets"])
+        else:
+            task_targets = self._targets()
+        if not task_targets:
+            return {"ok": False, "error": "先到「频道与版块」选择发帖位置（可多选），再建定时任务"}
         task = {
             "id": new_id,
             "sched": sched,
             "label": sched.get("label") or sched_text,
-            "guild_id": str(self._settings().get("guild_id") or ""),
+            "guild_id": task_targets[0]["guild_id"],
+            "targets": task_targets,
             "enabled": True,
             "runs": 0,
             "last_run": 0,
@@ -3126,7 +3436,12 @@ class QQChannelPlugin(Star):
         tasks.append(task)
         self._save_tasks()
         self._save()
-        return {"ok": True, "id": new_id, "next_run": _fmt_ts(task["next_run"])}
+        return {
+            "ok": True,
+            "id": new_id,
+            "next_run": _fmt_ts(task["next_run"]),
+            "targets": [self._target_label(t) for t in task_targets],
+        }
 
     async def api_record(self, **_: Any) -> dict:
         body = await self._body()
@@ -3139,7 +3454,26 @@ class QQChannelPlugin(Star):
     async def api_settings(self, **_: Any) -> dict:
         body = await self._body()
         st = self._settings()
-        for key in ("guild_id", "channel_id", "guild_name", "channel_name", "ai_style", "cli_path"):
+        if isinstance(body.get("targets"), list):
+            self._set_targets(body["targets"], save=False)
+        else:
+            for key in ("guild_id", "channel_id", "guild_name", "channel_name"):
+                if key in body:
+                    st[key] = str(body.get(key) or "").strip()
+            if any(k in body for k in ("guild_id", "channel_id")):
+                # 旧式单目标写入：把多选列表收敛回这一条，保持主字段与列表一致
+                self._set_targets(
+                    [
+                        {
+                            "guild_id": st.get("guild_id") or "",
+                            "channel_id": st.get("channel_id") or "",
+                            "guild_name": st.get("guild_name") or "",
+                            "channel_name": st.get("channel_name") or "",
+                        }
+                    ],
+                    save=False,
+                )
+        for key in ("ai_style", "cli_path"):
             if key in body:
                 st[key] = str(body.get(key) or "").strip()
         if "timeout" in body:
