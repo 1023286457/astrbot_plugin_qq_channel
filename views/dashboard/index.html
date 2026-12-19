@@ -11,6 +11,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>腾讯频道管家</title>
+<!-- 面板桥接脚本：必须早于业务脚本加载，否则首屏请求拿不到桥接对象 -->
+<script src="/api/plugin/page/bridge-sdk.js"></script>
 <style>
   :root{
     --bg:#0b1220;
@@ -361,7 +363,7 @@
     <div class="pl">
       <img class="plogo" alt="logo" src="data:image/png;base64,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" />
       <div>
-        <div class="pname">腾讯频道管家 <span class="ver" id="ver-badge">v1.0.0 内测</span></div>
+        <div class="pname">腾讯频道管家 <span class="ver" id="ver-badge">v1.0.2 内测</span></div>
         <div class="psub">腾讯频道控制台</div>
       </div>
     </div>
@@ -712,7 +714,7 @@
   <footer class="footer">
     <span>腾讯频道管家 · WebUI 视图</span>
     <span class="dot-sep">·</span>
-    <span id="foot-ver">v1.0.0 内测</span>
+    <span id="foot-ver">v1.0.2 内测</span>
     <span class="dot-sep">·</span>
     <span>数据仅在 AstrBot 本地处理</span>
     <span class="dot-sep">·</span>
@@ -774,12 +776,42 @@
     return data === undefined || data === null ? resp : data;
   }
 
+  /* 等桥接对象就绪：桥接脚本偶尔晚于业务脚本执行，最多等 2 秒 */
+  function waitBridge(ms) {
+    var limit = ms || 2000;
+    return new Promise(function (resolve) {
+      var started = Date.now();
+      (function tick() {
+        var b = bridge();
+        if (b && typeof b.apiGet === "function") return resolve(b);
+        if (Date.now() - started >= limit) return resolve(null);
+        setTimeout(tick, 60);
+      })();
+    });
+  }
+
+  /* 桥接握手最多等 2.5 秒：握手慢时先照常发请求，别让首屏干等 */
+  function readyOrTimeout(b, ms) {
+    if (!b || typeof b.ready !== "function") return Promise.resolve();
+    return Promise.race([
+      Promise.resolve(b.ready()).catch(function () {}),
+      new Promise(function (r) { setTimeout(r, ms || 2500); })
+    ]);
+  }
+
+  function offlineError() {
+    var e = new Error("面板通信未就绪，请刷新页面重试");
+    e.code = "BRIDGE_NOT_READY";
+    return e;
+  }
+
   async function apiGet(endpoint) {
-    var b = bridge();
+    var b = await waitBridge();
     if (b && typeof b.apiGet === "function") {
-      if (typeof b.ready === "function") { try { await b.ready(); } catch (e) {} }
+      await readyOrTimeout(b);
       return unwrap(await b.apiGet(endpoint));
     }
+    if (window.top !== window) throw offlineError();
     var url = "/api/v1/plugins/extensions/" + encodeURIComponent(PLUGIN) + "/" + endpoint;
     var resp = await fetch(url, { credentials: "include", headers: { Accept: "application/json" } });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -787,12 +819,12 @@
   }
 
   async function apiPost(endpoint, body) {
-    var b = bridge();
+    var b = await waitBridge();
     if (b && typeof b.apiPost === "function") {
-      if (typeof b.ready === "function") { try { await b.ready(); } catch (e) {} }
+      await readyOrTimeout(b);
       return unwrap(await b.apiPost(endpoint, body || {}));
     }
-    var url = "/api/v1/plugins/extensions/" + encodeURIComponent(PLUGIN) + "/" + endpoint;
+    if (window.top !== window) throw offlineError();
     var resp = await fetch(url, {
       method: "POST",
       credentials: "include",
@@ -948,8 +980,8 @@
 
     var ready = !!cli.available && !!data.logged_in;
     setStatePill(ready, !cli.available ? "CLI 未就绪" : (data.logged_in ? "运行中 · 已登录" : "运行中 · 未登录"));
-    setTxt("ver-badge", "v" + (data.version || "1.0.0") + " 内测");
-    setTxt("foot-ver", "v" + (data.version || "1.0.0") + " 内测");
+    setTxt("ver-badge", "v" + (data.version || "1.0.2") + " 内测");
+    setTxt("foot-ver", "v" + (data.version || "1.0.2") + " 内测");
     skeletonOff();
 
     setTxt("st-tasks", counts.tasks || 0);
@@ -1161,13 +1193,36 @@
   /* 同一时刻只跑一份请求：并发的调用共享同一个 Promise，都等得到结果 */
   var statsPromise = null;
 
+  function isNetworkError(e) {
+    var msg = e && e.message ? String(e.message) : "";
+    return (e && e.code === "BRIDGE_NOT_READY") || /Failed to fetch|Network Error|Load failed|面板通信/i.test(msg);
+  }
+
+  function errText(e) {
+    var msg = e && e.message ? String(e.message) : String(e || "未知错误");
+    if (isNetworkError(e)) return "面板通信中断，请点「刷新」重试";
+    return msg;
+  }
+
   function loadStats(force) {
     if (statsPromise) return statsPromise;
     skeletonOn();
-    statsPromise = (force ? apiPost("stats", { force: true }) : apiGet("stats"))
-      .then(function (data) { renderStats(data); })
-      .catch(function (e) { showOut("out-stats", "状态读取失败：" + e.message, true); })
-      .then(function () { statsPromise = null; }, function () { statsPromise = null; });
+    var attempt = function (left) {
+      return (force ? apiPost("stats", { force: true }) : apiGet("stats"))
+        .then(function (data) { renderStats(data); })
+        .catch(function (e) {
+          // 桥接刚就绪时偶发一次失败，等 400ms 静默重试一次，不打扰用户
+          if (left > 0 && isNetworkError(e)) {
+            return new Promise(function (r) { setTimeout(r, 400); })
+              .then(function () { return attempt(left - 1); });
+          }
+          // 失败也要收掉骨架，不能让卡片一直停在「正在读取」
+          skeletonOff();
+          setStatePill(false, "连接中断");
+          showOut("out-stats", "状态读取失败：" + errText(e), true);
+        });
+    };
+    statsPromise = attempt(1).then(function () { statsPromise = null; }, function () { statsPromise = null; });
     return statsPromise;
   }
 
@@ -1560,7 +1615,7 @@
     });
     $("btn-refresh").addEventListener("click", refreshAll);
     $("btn-info").addEventListener("click", function () {
-      toast("腾讯频道管家 v1.0.0 内测版 · 执行层 tencent-channel-cli");
+      toast("腾讯频道管家 v1.0.2 内测版 · 执行层 tencent-channel-cli");
     });
     $("tabs").addEventListener("click", function (ev) {
       var t = ev.target.closest ? ev.target.closest(".tab") : null;
@@ -1642,9 +1697,19 @@
   }
 
   bindEvents();
-  var b = bridge();
-  if (b && typeof b.onContext === "function") b.onContext(onContext);
-  else { onContext({}); }
+  /* 先等桥接对象就绪再首屏拉数据，避免桥接未加载完就发请求 */
+  waitBridge(3000).then(function (b) {
+    if (!b || typeof b.onContext !== "function") { onContext({}); return; }
+    var fired = false;
+    var run = function (ctx) {
+      if (fired) return;
+      fired = true;
+      onContext(ctx || {});
+    };
+    b.onContext(run);
+    // 兜底：面板上下文迟迟不来，也先把首屏数据拉起来
+    setTimeout(function () { run(b.getContext ? b.getContext() : {}); }, 1500);
+  });
 })();
 </script>
 </body>

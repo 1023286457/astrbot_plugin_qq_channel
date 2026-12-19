@@ -7,9 +7,9 @@
 
 本插件由「QQ互联-腾讯频道Skill」官方CLI支持
 
-> ⚠️ **1.0.0 内测版**：执行层为腾讯频道官方提供支持的 CLI，命令与返回字段跟随官方版本微调，功能可能会有变动，请注意关注腾讯频道Skill官方文档
+> ⚠️ **1.0.2 内测版**：执行层为腾讯频道官方提供支持的 CLI，命令与返回字段跟随官方版本微调，功能可能会有变动，请注意关注腾讯频道Skill官方文档
 
-[![版本 1.0.0 内测](https://img.shields.io/badge/版本-1.0.0%20内测-89b4fa.svg)](CHANGELOG.md)
+[![版本 1.0.2 内测](https://img.shields.io/badge/版本-1.0.2%20内测-89b4fa.svg)](CHANGELOG.md)
 [![License: CC BY-NC-ND 4.0](https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-nd/4.0/)
 [![作者 简单么么熊](https://img.shields.io/badge/作者-简单么么熊-f5b7c7.svg)](https://github.com/1023286457)
 [![腾讯频道 AI互联](https://img.shields.io/badge/%E8%85%BE%E8%AE%AF%E9%A2%91%E9%81%93-AI%E4%BA%92%E8%81%94-12B7F5.svg)](https://connect.qq.com/ai)
@@ -58,22 +58,42 @@
 
 ## 📦 安装
 
-1. **装插件**：将插件目录放入 `AstrBot/data/plugins/`，在面板中启用（亦可直接上传 zip 安装）。
+### 安装方式
 
-   两个安装包取自 [Releases](https://github.com/1023286457/astrbot_plugin_qq_channel/releases)：
+**方式一：通过 AstrBot 插件市场（推荐）**
 
-   | 包 | 适用 |
-   | --- | --- |
-   | `astrbot_plugin_qq_channel-github-1.0.0.zip` | 插件文件在压缩包根目录，适合面板「上传 zip 安装」或直接从 GitHub 安装 |
-   | `astrbot_plugin_qq_channel_v1.0.0_beta.zip` | 外层多一层插件目录，适合手动解压放进 `data/plugins/` |
+在 WebUI → 插件 → 插件市场 中搜索「腾讯频道管家」安装。
 
-2. **CLI 自动安装**：插件启动时若未检测到 `tencent-channel-cli`，将在后台自动安装
+**方式二：上传 ZIP**
+
+WebUI → 插件 → 安装插件 → 从文件安装，选择以下任一压缩包（取自 [Releases](https://github.com/1023286457/astrbot_plugin_qq_channel/releases)）：
+
+| 包 | 适用 |
+| --- | --- |
+| `astrbot_plugin_qq_channel-github-1.0.2.zip` | 插件文件在压缩包根目录，适合面板「上传 zip 安装」或直接从 GitHub 安装 |
+| `astrbot_plugin_qq_channel_v1.0.2_beta.zip` | 外层多一层插件目录，适合手动解压放进 `data/plugins/` |
+
+**方式三：从仓库安装**
+
+在插件管理里填写仓库地址：
+
+```
+https://github.com/1023286457/astrbot_plugin_qq_channel
+```
+
+**方式四：手动放置**
+
+把 `astrbot_plugin_qq_channel` 整个目录放进 AstrBot 的 `data/plugins/`，在 WebUI 插件页重载或启用。
+
+### 首次准备
+
+1. **CLI 自动安装**：插件启动时若未检测到 `tencent-channel-cli`，将在后台自动安装
 
    - 本机存在 `npm`：执行 `npm install -g tencent-channel-cli`。
    - 本机无 `npm`：直接从 npm registry 下载对应系统的官方包，解压到 `~/qqcli/node_modules/`（官方 CLI 是打包好的单文件程序，不需要 Node 运行时）。面板「运行状态」显示「正在自动安装」，完成后显示「已就绪 · 版本号」。
    - 自动安装需要联网；失败时面板会给出原因，也可自行安装 Node.js 后重载插件，或手动执行 `npm install -g tencent-channel-cli`。
 
-3. **确认 CLI 能跑**（可选，纯自检）：
+2. **确认 CLI 能跑**（可选，纯自检）：
 
    ```bash
    tencent-channel-cli version
@@ -81,9 +101,7 @@
 
    能打出 `{"data":{"version":"..."},"success":true}` 即为正常。也可不安装为全局：将 CLI 装到任意目录，并在插件配置的「CLI 路径」中填写可执行文件完整路径（Windows 一般是 `...\node_modules\tencent-channel-cli-win32-x64\bin\tencent-channel-cli.exe`）。
 
-3. **装插件**：把 `astrbot_plugin_qq_channel` 整个目录放进 AstrBot 的 `data/plugins/`，在 WebUI 插件页重载或启用。
-
-4. **登录与绑定**：依次发送 `频道登录` 扫码、`频道登录完成`、`频道列表`、`频道绑定 <频道ID> <版块ID>`。
+3. **登录与绑定**：依次发送 `频道登录` 扫码、`频道登录完成`、`频道列表`、`频道绑定 <频道ID> <版块ID>`。
 
 插件仅依赖标准库与 AstrBot 自带模块，`requirements.txt` 中无第三方包；AI 能力复用 AstrBot 中已配置的对话模型。
 
@@ -167,6 +185,8 @@ AI 仅负责文本生成，不负责核实事实：活动时间、奖品、链�
 | `定时AI <时间> <主题要求>` | `定时AI 每周一 09:00 写一条本周活动预告` |
 | `定时任务` | 查看全部任务、下次执行时间与已执行次数 |
 | `暂停定时 <ID>` / `恢复定时 <ID>` / `删除定时 <ID>` | 按任务编号进行管理 |
+
+任务单独保存在 `tasks.json`（原子写入，并留一份 `tasks.bak.json` 备份），插件重启或重载后自动读回；面板与指令每次读取前都会和磁盘对齐，不会出现「面板里没有、后台还在发」的情况。
 
 时间写法写在最前面：
 
@@ -383,12 +403,13 @@ AI 仅负责文本生成，不负责核实事实：活动时间、奖品、链�
 
 | 内容 | 位置 |
 | --- | --- |
-| 绑定频道、任务、记录 | `data/plugin_data/astrbot_plugin_qq_channel/channel_data.json` |
+| 绑定频道、记录、缓存 | `data/plugin_data/astrbot_plugin_qq_channel/channel_data.json` |
+| 定时任务（独立持久化） | `data/plugin_data/astrbot_plugin_qq_channel/tasks.json`（另存一份 `tasks.bak.json` 备份） |
 | 登录二维码图片 | `data/plugin_data/astrbot_plugin_qq_channel/login/login-qrcode.png` |
 | CLI 登录凭证 | 系统密钥链；降级为 `~/.qqcli/.env` |
 | 配置项 | AstrBot 插件配置（`cli_path`、`default_guild`、`default_channel`、`ai_style`、`ai_comment_prompt`、`extra_admins`、`timeout`、`cache_ttl`、`check_interval`、`record_keep`、`enable_llm_tools`、`llm_tools_admin_only`、`auto_post_enabled`、`auto_post_chance`、`auto_comment_enabled`、`auto_comment_chance`、`auto_interval`、`auto_post_prompt`） |
 
-备份时复制 `channel_data.json` 与插件配置即可；凭证保存在系统密钥链中，更换机器需重新扫码。
+备份时复制 `channel_data.json`、`tasks.json` 与插件配置即可；凭证保存在系统密钥链中，更换机器需重新扫码。
 
 如需彻底清空：停用插件，删除上述文件与目录，并清理 `~/.qqcli`。注意该操作不会删除腾讯频道中已发布的帖子，也不会解除已生效的禁言。
 

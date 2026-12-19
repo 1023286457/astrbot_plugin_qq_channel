@@ -1,9 +1,9 @@
 name: astrbot_plugin_qq_channel
 display_name: 腾讯频道管家
-desc: 腾讯频道（QQ 频道）社区管家【1.0.0 内测版】，执行层走官方 tencent-channel-cli：扫码登录后用账号身份发帖、评论、点赞、删帖、禁言解禁踢人，支持定时发帖、定时 AI 写帖、AI 互动帖与 AI 评论，另带 WebUI 面板（登录/频道/发帖/AI/帖子/定时/记录）
-short_desc: 腾讯频道管家 1.0.0 内测版：扫码发帖、评论点赞、成员管理、定时与 AI 发帖
+desc: 腾讯频道（QQ 频道）社区管家【1.0.2 内测版】，执行层走官方 tencent-channel-cli：扫码登录后用账号身份发帖、评论、点赞、删帖、禁言解禁踢人，支持定时发帖、定时 AI 写帖、AI 互动帖与 AI 评论，另带 WebUI 面板（登录/频道/发帖/AI/帖子/定时/记录）
+short_desc: 腾讯频道管家 1.0.2 内测版：扫码发帖、评论点赞、成员管理、定时与 AI 发帖
 author: 简单么么熊
-version: 1.0.0
+version: 1.0.2
 astrbot_version: ">=4.30.0"
 repo: https://github.com/1023286457/astrbot_plugin_qq_channel
 support_platforms:

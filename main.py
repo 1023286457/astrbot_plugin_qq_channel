@@ -5,7 +5,7 @@ tencent-channel-community 自带的命令行工具）：
 机器人发指令 → 插件拼 CLI 命令 → CLI 用你扫码授权的账号身份去发帖、评论、
 点赞、禁言、踢人，并支持定时发帖与 AI 写帖。
 
-版本状态：1.0.0 内测版。命令与返回字段仍在跟随官方 CLI 微调，
+版本状态：1.0.2 内测版。命令与返回字段仍在跟随官方 CLI 微调，
 遇到问题请把报错原文贴到反馈群。
 """
 
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import re
 import time
@@ -66,7 +67,7 @@ except ImportError:  # pragma: no cover - 兼容单文件加载
     )
 
 PLUGIN_NAME = "astrbot_plugin_qq_channel"
-VERSION = "1.0.0"
+VERSION = "1.0.2"
 
 # 帖子变化快，单独给一个短缓存；频道与版块沿用 cache_ttl
 FEEDS_TTL = 60
@@ -383,7 +384,11 @@ class QQChannelPlugin(Star):
         self.data_dir = Path(StarTools.get_data_dir(PLUGIN_NAME))
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.data_file = self.data_dir / "channel_data.json"
+        self.tasks_file = self.data_dir / "tasks.json"
+        self.tasks_bak = self.data_dir / "tasks.bak.json"
+        self._tasks_mtime = 0
         self.data: dict = self._load_data()
+        self._load_tasks()
         self._cli: QQChannelCLI | None = None
         self._cli_key: tuple | None = None
         self._sched_task: asyncio.Task | None = None
@@ -418,14 +423,112 @@ class QQChannelPlugin(Star):
             logger.warning(f"[qq_channel] 读取数据失败：{e}")
         return default
 
+    @staticmethod
+    def _atomic_write(path: Path, text: str) -> None:
+        """先写临时文件再原子替换，避免写到一半断电/被杀留下半截 JSON。"""
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+
     def _save(self) -> None:
         try:
-            self.data_file.write_text(
-                json.dumps(self.data, ensure_ascii=False, indent=2), encoding="utf-8"
+            self._atomic_write(
+                self.data_file, json.dumps(self.data, ensure_ascii=False, indent=2)
             )
             self._save_dirty = False
         except Exception as e:
             logger.error(f"[qq_channel] 写入数据失败：{e}")
+
+    # ---------------- 定时任务持久化（独立文件）----------------
+    # 任务单独存 tasks.json：缓存/记录写 channel_data.json 时不会把任务冲掉，
+    # 面板读取前也会按磁盘最新内容同步一次，不会再出现「面板没有、后台在跑」。
+    @staticmethod
+    def _read_tasks_file(path: Path) -> list | None:
+        try:
+            if not path.exists():
+                return None
+            raw = json.loads(path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw, dict):
+                raw = raw.get("tasks")
+            if not isinstance(raw, list):
+                return None
+            return [
+                t for t in raw if isinstance(t, dict) and t.get("id") is not None
+            ]
+        except Exception:
+            return None
+
+    def _load_tasks(self) -> None:
+        """启动时读任务：优先 tasks.json，坏了看备份，再退回旧数据文件里的 tasks。"""
+        tasks = self._read_tasks_file(self.tasks_file)
+        migrated = False
+        if tasks is None:
+            tasks = self._read_tasks_file(self.tasks_bak)
+        if tasks is None:
+            legacy = self.data.get("tasks")
+            tasks = [t for t in legacy if isinstance(t, dict)] if isinstance(legacy, list) else []
+            migrated = bool(tasks)
+        self.data["tasks"] = tasks
+        self._bump_seq(tasks)
+        try:
+            self._tasks_mtime = self.tasks_file.stat().st_mtime_ns if self.tasks_file.exists() else 0
+        except OSError:
+            self._tasks_mtime = 0
+        if tasks and (migrated or self._tasks_mtime == 0):
+            self._save_tasks()
+
+    def _bump_seq(self, tasks: list) -> None:
+        """新任务编号取 max(seq, 已有最大 ID)，避免数据文件丢失后 ID 撞车。"""
+        nums = [int(t.get("id")) for t in tasks if str(t.get("id") or "").isdigit()]
+        if nums:
+            try:
+                self.data["seq"] = max(int(self.data.get("seq") or 0), max(nums))
+            except (TypeError, ValueError):
+                pass
+
+    def _save_tasks(self) -> None:
+        """任务单独写盘：原子替换并留一份上一次的备份。"""
+        tasks = self.data.get("tasks")
+        if not isinstance(tasks, list):
+            tasks = []
+            self.data["tasks"] = tasks
+        try:
+            text = json.dumps(tasks, ensure_ascii=False, indent=2)
+            self._atomic_write(self.tasks_file, text)
+            try:
+                self._atomic_write(self.tasks_bak, text)
+            except OSError:
+                pass
+            try:
+                self._tasks_mtime = self.tasks_file.stat().st_mtime_ns
+            except OSError:
+                self._tasks_mtime = 0
+        except Exception as e:
+            logger.error(f"[qq_channel] 写入定时任务失败：{e}")
+
+    def _tasks_sync(self) -> None:
+        """读取任务前先和磁盘对齐：磁盘更新过就用磁盘的；内存空了但磁盘有就自愈回来。"""
+        try:
+            mtime = self.tasks_file.stat().st_mtime_ns if self.tasks_file.exists() else 0
+        except OSError:
+            mtime = 0
+        if mtime and mtime != self._tasks_mtime:
+            tasks = self._read_tasks_file(self.tasks_file)
+            if tasks is not None:
+                self.data["tasks"] = tasks
+                self._bump_seq(tasks)
+            self._tasks_mtime = mtime
+            return
+        if self.data.get("tasks"):
+            return
+        for source in (self.tasks_file, self.tasks_bak, self.data_file):
+            recovered = self._read_tasks_file(source)
+            if recovered:
+                self.data["tasks"] = recovered
+                self._bump_seq(recovered)
+                logger.info(f"[qq_channel] 已从 {source.name} 恢复 {len(recovered)} 个定时任务")
+                self._save_tasks()
+                return
 
     def _save_soon(self) -> None:
         """缓存类改动合并写盘：避免每次 _cache_set 都同步写文件卡住事件循环。"""
@@ -1077,6 +1180,7 @@ class QQChannelPlugin(Star):
             await asyncio.sleep(self._check_interval())
 
     async def _tick_tasks(self) -> None:
+        self._tasks_sync()
         now = time.time()
         changed = False
         for task in list(self.data.get("tasks") or []):
@@ -1094,6 +1198,7 @@ class QQChannelPlugin(Star):
             task["last_run"] = now
             task["runs"] = int(task.get("runs") or 0) + 1
             changed = True
+            self._save_tasks()
             self._save()
             try:
                 await self._execute_task(task)
@@ -1103,6 +1208,7 @@ class QQChannelPlugin(Star):
                     "定时", str(task.get("title") or task.get("prompt") or ""), False, str(e)
                 )
         if changed:
+            self._save_tasks()
             self._save()
 
     async def _execute_task(self, task: dict) -> None:
@@ -2137,6 +2243,7 @@ class QQChannelPlugin(Star):
             lines.append(f"  频道 {st.get('guild_id')} · 版块 {st.get('channel_id') or '-'}")
         else:
             lines.append("绑定：未绑定（发「频道列表」再「频道绑定」）")
+        self._tasks_sync()
         tasks = self.data.get("tasks") or []
         lines.append(
             f"定时任务：{len(tasks)} 个（启用 {len([t for t in tasks if t.get('enabled', True)])}）"
@@ -2488,7 +2595,9 @@ class QQChannelPlugin(Star):
                 title, content = "", body
             task["title"] = _truncate(title.strip() or content.strip(), 40)
             task["content"] = content.strip()
+        self._tasks_sync()
         self.data.setdefault("tasks", []).append(task)
+        self._save_tasks()
         self._save()
         return (
             f"定时任务 #{task_id} 已添加\n"
@@ -2498,6 +2607,7 @@ class QQChannelPlugin(Star):
         )
 
     def _cmd_tasks(self) -> str:
+        self._tasks_sync()
         tasks = self.data.get("tasks") or []
         if not tasks:
             return "还没有定时任务。用法：定时发帖 每天 09:00 标题|正文"
@@ -2516,20 +2626,24 @@ class QQChannelPlugin(Star):
     def _cmd_task_toggle(self, action: str, task_id: str) -> str:
         if not task_id:
             return f"用法：{action} <任务ID>"
+        self._tasks_sync()
         tasks = self.data.get("tasks") or []
         for index, task in enumerate(tasks):
             if str(task.get("id")) != task_id:
                 continue
             if action == "删除定时":
                 tasks.pop(index)
+                self._save_tasks()
                 self._save()
                 return f"已删除定时任务 #{task_id}"
             if action == "暂停定时":
                 task["enabled"] = False
+                self._save_tasks()
                 self._save()
                 return f"已暂停定时任务 #{task_id}"
             task["enabled"] = True
             task["next_run"] = _next_run(task.get("sched") or {})
+            self._save_tasks()
             self._save()
             return f"已恢复定时任务 #{task_id}，下次 {_fmt_ts(task.get('next_run'))}"
         return f"没找到任务 #{task_id}"
@@ -2641,6 +2755,7 @@ class QQChannelPlugin(Star):
             # 没装 CLI：顺手起一个后台安装（只在第一次触发）
             self._kick_off_cli_install()
         provider_name = await self._provider_name()
+        self._tasks_sync()
         tasks = self.data.get("tasks") or []
         return {
             "ok": True,
@@ -2954,11 +3069,13 @@ class QQChannelPlugin(Star):
         body = await self._body()
         action = str(body.get("action") or "add")
         task_id = str(body.get("id") or "").strip()
+        self._tasks_sync()
         tasks = self.data.setdefault("tasks", [])
         if action == "delete":
             for index, task in enumerate(tasks):
                 if str(task.get("id")) == task_id:
                     tasks.pop(index)
+                    self._save_tasks()
                     self._save()
                     return {"ok": True}
             return {"ok": False, "error": f"没找到任务 #{task_id}"}
@@ -2969,6 +3086,7 @@ class QQChannelPlugin(Star):
                 task["enabled"] = not bool(task.get("enabled", True))
                 if task["enabled"]:
                     task["next_run"] = _next_run(task.get("sched") or {})
+                self._save_tasks()
                 self._save()
                 return {"ok": True, "enabled": task["enabled"]}
             return {"ok": False, "error": f"没找到任务 #{task_id}"}
@@ -3006,6 +3124,7 @@ class QQChannelPlugin(Star):
         else:
             task["content"] = content
         tasks.append(task)
+        self._save_tasks()
         self._save()
         return {"ok": True, "id": new_id, "next_run": _fmt_ts(task["next_run"])}
 
