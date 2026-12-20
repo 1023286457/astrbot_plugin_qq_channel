@@ -5,7 +5,7 @@ tencent-channel-community 自带的命令行工具）：
 机器人发指令 → 插件拼 CLI 命令 → CLI 用你扫码授权的账号身份去发帖、评论、
 点赞、禁言、踢人，并支持定时发帖与 AI 写帖。
 
-版本状态：1.0.3 公测版。命令与返回字段仍在跟随官方 CLI 微调，
+版本状态：1.0.4 公测版。命令与返回字段仍在跟随官方 CLI 微调，
 遇到问题请把报错原文贴到反馈群。
 """
 
@@ -67,7 +67,7 @@ except ImportError:  # pragma: no cover - 兼容单文件加载
     )
 
 PLUGIN_NAME = "astrbot_plugin_qq_channel"
-VERSION = "1.0.3"
+VERSION = "1.0.4"
 
 # 帖子变化快，单独给一个短缓存；频道与版块沿用 cache_ttl
 FEEDS_TTL = 60
@@ -131,7 +131,7 @@ AI_SYSTEM = (
     "要求：标题不超过 24 个字；正文用 Markdown 简单排版（小标题用 ###，列表用 -），"
     "不要出现「作为一个 AI」这类自我指涉，不要编造数据、活动和链接；"
     "语气自然、有社区感，适合手机端阅读，正文控制在 120~260 字。"
-    "只输出 JSON：{\"title\": \"标题\", \"content\": \"正文\"}，不要额外解释。"
+    "只输出一个完整的 JSON 对象：{\"title\": \"标题\", \"content\": \"正文\"}，不要拆成多个对象，不要代码块或额外解释。"
 )
 
 # 评论默认沿用 AstrBot 自己的人格，下面这段只作为「输出格式」补丁追加在人格后面
@@ -294,20 +294,109 @@ def _strip_code_fence(text: str) -> str:
     return raw
 
 
+def _decode_json_fragments(raw: str) -> list[dict]:
+    """从模型输出里尽量捡出 JSON 对象：兼容多个对象拼接、前后夹着解释文字。"""
+    text = raw or ""
+    decoder = json.JSONDecoder()
+    found: list[dict] = []
+    i = 0
+    n = len(text)
+    while i < n:
+        pos = text.find("{", i)
+        if pos < 0:
+            break
+        try:
+            obj, end = decoder.raw_decode(text, pos)
+        except Exception:
+            i = pos + 1
+            continue
+        if isinstance(obj, dict):
+            found.append(obj)
+        i = max(end, pos + 1)
+    return found
+
+
+def _regex_json_field(raw: str, key: str) -> str:
+    """JSON 不完整（缺括号、单引号等）时按字段名硬抓一段文本，并还原转义。"""
+    text = raw or ""
+    pattern = re.compile(
+        r'["\']' + re.escape(key) + r'["\']\s*[:：]\s*(?:"((?:[^"\\]|\\.)*)"|\'((?:[^\'\\]|\\.)*)\')',
+        re.S,
+    )
+    m = pattern.search(text)
+    val = ""
+    if m:
+        val = m.group(1) if m.group(1) is not None else (m.group(2) or "")
+    else:
+        loose = re.search(
+            r'["\']' + re.escape(key) + r'["\']\s*[:：]\s*["\'](.+)["\']\s*[,}]?\s*$',
+            text,
+            re.S,
+        )
+        if loose:
+            val = loose.group(1)
+    if val == "":
+        # 连结尾引号都没有（输出被截断 / 漏写右括号）：从字段名后面一直取到末尾
+        tail = re.search(
+            r'["\']' + re.escape(key) + r'["\']\s*[:：]\s*["\'](.*)$', text, re.S
+        )
+        if tail:
+            val = re.sub(r'["\'}\]\s,]+$', "", tail.group(1)).strip()
+    if val == "":
+        return ""
+    try:
+        decoded = json.loads('"' + val + '"')
+        if isinstance(decoded, str):
+            return decoded.strip()
+    except Exception:
+        pass
+    out = (
+        val.replace("\\n", "\n")
+        .replace("\\t", "\t")
+        .replace("\\r", "")
+        .replace('\\"', '"')
+        .replace("\\/", "/")
+        .replace("\\\\", "\\")
+    )
+    return out.strip()
+
+
 def split_post(text: str, fallback_title: str = "") -> tuple[str, str]:
-    """把 AI 输出拆成 (标题, 正文)。"""
+    """把 AI 输出拆成 (标题, 正文)。兼容标准 JSON、多个 JSON 拼接与不完整 JSON。"""
     raw = _strip_code_fence(text)
     if not raw:
         return fallback_title or "社区动态", ""
-    if raw.startswith("{"):
+    title = ""
+    content = ""
+    # 1) 标准整段 JSON（外面可能还包了一层说明文字）
+    for candidate in (raw, raw[raw.find("{"):] if "{" in raw else ""):
+        if not candidate or not candidate.startswith("{"):
+            continue
         try:
-            data = json.loads(raw)
-            title = str(data.get("title") or "").strip()
-            content = str(data.get("content") or "").strip()
-            if content:
-                return (title or fallback_title or content[:24]), content
+            data = json.loads(candidate)
         except Exception:
-            pass
+            continue
+        if isinstance(data, dict):
+            title = str(data.get("title") or "").strip()
+            content = str(data.get("content") or data.get("body") or "").strip()
+            if content:
+                break
+    # 2) 多个 JSON 对象拼接 / 夹在文字里：例如 {"title": "早上好！"},{"content": "..."}
+    if not content:
+        frags = _decode_json_fragments(raw)
+        for obj in frags:
+            t = str(obj.get("title") or "").strip()
+            c = obj.get("content") or obj.get("body") or obj.get("text") or ""
+            if t and not title:
+                title = t
+            if c and not content:
+                content = str(c).strip()
+    # 3) JSON 本身不合法（缺括号、单引号、正文里带未转义引号）：按字段名硬抓
+    if not content and re.search(r'["\']content["\']\s*[:：]', raw):
+        title = title or _regex_json_field(raw, "title")
+        content = _regex_json_field(raw, "content")
+    if content:
+        return (title or fallback_title or content[:24]), content
     match = re.search(r"^\s*标题\s*[:：]\s*(.+)$", raw, re.M)
     if match:
         title = match.group(1).strip().strip("*# ")
@@ -344,22 +433,29 @@ def clean_comment(text: str, limit: int = 80) -> str:
     raw = _strip_code_fence(text or "").strip()
     if not raw:
         return ""
-    # 模型偶尔还是按发帖口径回 JSON，直接把 content/comment 取出来
-    if raw.startswith("{"):
-        try:
-            data = json.loads(raw)
-            if isinstance(data, dict):
-                for key in ("content", "comment", "text", "reply"):
-                    value = str(data.get(key) or "").strip()
-                    if value:
-                        raw = value
-                        break
-        except Exception:
-            pass
+    # 模型偶尔还是按发帖口径回 JSON（含拆成多个对象的情况），直接把 content/comment 取出来
+    picked = ""
+    if "{" in raw and re.search(r'["\'](content|comment|text|reply)["\']\s*[:：]', raw):
+        for obj in _decode_json_fragments(raw):
+            for key in ("content", "comment", "text", "reply"):
+                value = str(obj.get(key) or "").strip()
+                if value:
+                    picked = value
+                    break
+            if picked:
+                break
+        if not picked:
+            for key in ("comment", "content", "text", "reply"):
+                picked = _regex_json_field(raw, key)
+                if picked:
+                    break
+        if picked:
+            raw = picked
     # 残留的 {"title": "...", "content": "..."} 片段，只留 content 里的句子
-    match = re.search(r'"content"\s*:\s*"(.+?)"\s*[,}]', raw, re.S)
-    if match:
-        raw = match.group(1)
+    if not picked:
+        match = re.search(r'"content"\s*:\s*"(.+?)"\s*[,}]', raw, re.S)
+        if match:
+            raw = _regex_json_field(raw, "content") or match.group(1)
     raw = raw.replace("\\n", " ").replace("\\t", " ")
     raw = re.sub(r"^[\s\"'“”‘’]+|[\s\"'“”‘’]+$", "", raw)
     raw = re.sub(r"^(评论|回复|留言|答)\s*[:：]\s*", "", raw)
