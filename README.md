@@ -7,9 +7,9 @@
 
 本插件由「QQ互联-腾讯频道Skill」官方CLI支持
 
-> ⚠️ **1.0.4 公测版**：执行层为腾讯频道官方提供支持的 CLI，命令与返回字段跟随官方版本微调，功能可能会有变动，请注意关注腾讯频道Skill官方文档
+> ⚠️ **1.0.4**：执行层为腾讯频道官方提供支持的 CLI，命令与返回字段跟随官方版本微调，功能可能会有变动，请注意关注腾讯频道Skill官方文档
 
-[![版本 1.0.4 公测](https://img.shields.io/badge/版本-1.0.4%20公测-89b4fa.svg)](CHANGELOG.md)
+[![版本 1.0.4](https://img.shields.io/badge/版本-1.0.4-89b4fa.svg)](CHANGELOG.md)
 [![License: CC BY-NC-ND 4.0](https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-nd/4.0/)
 [![作者 简单么么熊](https://img.shields.io/badge/作者-简单么么熊-f5b7c7.svg)](https://github.com/1023286457)
 [![腾讯频道 AI互联](https://img.shields.io/badge/%E8%85%BE%E8%AE%AF%E9%A2%91%E9%81%93-AI%E4%BA%92%E8%81%94-12B7F5.svg)](https://connect.qq.com/ai)
